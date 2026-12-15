@@ -91,7 +91,7 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
     <button class="btn alt" id="rNew">Novo código</button>
   </div>
   <details style="margin-top:8px"><summary class="empty">Servidor</summary>
-    <div style="margin-top:8px"><input id="rServer" value="https://ntfy.sh"></div></details>
+    <div style="margin-top:8px"><input id="rServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
   <div class="row" style="margin-top:10px">
     <div><label for="rPrice">Preço por cartela (R$)</label><input id="rPrice" type="number" min="0" step="0.5" placeholder="0 = grátis"></div>
     <div><label for="rPix">Chave PIX (celular: +5511999999999)</label><input id="rPix" placeholder="CPF, e-mail, celular ou chave aleatória"></div>
@@ -104,6 +104,18 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
     <button class="btn alt" id="rCopy">Copiar link</button>
   </div>
   <p class="empty" id="rSt" style="margin:8px 0 0">Sala desligada. Ligue para os jogadores acompanharem este globo com o arquivo bingo-cartelas.html.</p>
+  <div id="presBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+    <b>👥 Jogadores na sala agora: <span id="presN">0</span></b>
+    <div id="presNames" style="margin-top:6px"></div>
+    <div class="empty" id="presTotal" style="margin-top:4px"></div>
+    <details style="margin-top:6px"><summary class="empty">Excluídos (<span id="banN">0</span>)</summary>
+      <div id="banList" style="margin-top:6px"></div>
+    </details>
+    <details style="margin-top:6px"><summary class="empty">Quem entrou e quem saiu</summary>
+      <div id="presLog" style="margin-top:6px;font-size:.9rem"></div>
+      <button class="btn alt" id="presClear" style="margin-top:8px;padding:6px 12px;font-size:.9rem">Limpar histórico</button>
+    </details>
+  </div>
   <div id="orders" style="margin-top:10px"></div>
 </section>
 
@@ -156,9 +168,16 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
   </div>
   <div class="balls" id="confRes" style="margin-top:10px"></div>
   <p id="confSum" style="margin:8px 0 0;font-weight:700"></p>
-  <div class="row hide" id="codeBox" style="margin-top:10px">
-    <div><label for="confCode">Código do ganhador (mostrado na tela do celular dele)</label><input id="confCode" inputmode="numeric" placeholder="6 dígitos"></div>
+  <p id="confNote" class="empty" style="margin:8px 0 0"></p>
+  <div id="confWins" style="margin-top:8px"></div>
+  <div id="tieBox" class="hide" style="margin-top:12px;border:2px dashed var(--gold);border-radius:14px;padding:12px">
+    <b>🤝 Mais de um ganhador ao mesmo tempo. Todos ganham. Como decidir?</b>
+    <div class="confbtns">
+      <button class="btn" id="tieSplit">🤝 Dividir o prêmio</button>
+      <button class="btn alt" id="tieHigh">🎯 Desempate: maior número ganha</button>
+    </div>
   </div>
+  <div id="tieRes" style="margin-top:8px;font-weight:700"></div>
   <div class="confbtns">
     <button class="btn" id="confOk">✅ Conferência confirmada</button>
     <button class="btn alt" id="confNo">❌ Bingo não confirmado</button>
@@ -205,7 +224,7 @@ function save(){
 function load(){
   try{
     const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(!d) return;
-    mode=d.mode||"globo"; drawn=d.drawn||[]; bingos=d.bingos||[]; sold=d.sold||0; revenue=d.revenue||0; round=d.round||1; conf=d.conf||null; ended=!!d.ended; bingosLeft=d.bingosLeft==null?null:d.bingosLeft;
+    mode=d.mode||"globo"; drawn=d.drawn||[]; bingos=d.bingos||[]; sold=d.sold||0; revenue=d.revenue||0; round=d.round||1; conf=d.conf||null; if(conf&&!conf.winners){ conf.winners=[{who:(bingos[conf.idx]||{}).who||"Ganhador",card:0,code:conf.code||"",nums:conf.nums||[],ok:!conf.code,out:false}]; conf.nums=[]; conf.balls=drawn.length; } ended=!!d.ended; bingosLeft=d.bingosLeft==null?null:d.bingosLeft;
     cards=(d.cards||[]).map(c=>({...c,m:new Set(c.m||[])}));
     FIELDS.forEach(k=>{if(d[k]!=null) $(k).value=d[k]});
   }catch(e){}
@@ -313,13 +332,24 @@ $("auto").onchange=()=>setAuto(parseInt($("auto").value));
 $("win").onchange=()=>{renderCards(); announce();};
 
 // Bingo: pausa o sorteio e abre a conferência (cartela digital ou física)
+const money2=v=>"R$ "+v.toFixed(2).replace(".",",");
+// divide o prêmio: se for valor em R$, calcula a parte de cada um
+function splitPrize(p,n){
+  const m=String(p||"").match(/^\s*(?:R\$)?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*$/i);
+  if(m){ const v=parseFloat(m[1].replace(/\./g,"")+"."+(m[2]||"0")); if(!isNaN(v)&&v>0) return money2(v/n)+" para cada um"; }
+  return p?`o prêmio "${p}" fica dividido entre eles`:"prêmio dividido entre eles";
+}
+function winnerFrom(m){
+  const nums=[...new Set((m.nums||[]).map(Number).filter(n=>n>=1&&n<=75))];
+  return {who:`Online: ${m.name} · cartela #${m.card}`,card:m.card,code:m.code||"",nums,ok:!m.code,out:false};
+}
 function startConf(ids,msg,opt){
   opt=opt||{};
   const prize=$("prize").value.trim();
-  const who=opt.who||ids.length?opt.who||"Cartela "+ids.map(i=>{const c=cards[i-1];return `#${c.id} (${c.who})`}).join(", "):"Cartela física";
-  bingos.push({n:bingos.length+1,r:round,prize,who,list:[...drawn],status:"pend"});
-  conf={idx:bingos.length-1,ids,nums:opt.nums||[],decided:null,online:!!opt.online,code:opt.code||""};
-  $("confNums").value=""; $("confCode").value="";
+  const ws=opt.winners||(ids.length?ids.map(i=>{const c=cards[i-1];return {who:`Cartela #${c.id} (${c.who})`,card:c.id,code:"",nums:[],ok:true,out:false}}):[{who:"Cartela física",card:0,code:"",nums:[],ok:true,out:false}]);
+  bingos.push({n:bingos.length+1,r:round,prize,who:ws.map(w=>w.who).join(" + "),note:"",list:[...drawn],status:"pend"});
+  conf={idx:bingos.length-1,ids,balls:drawn.length,winners:ws,nums:[],decided:null,tieAsk:false,tie:null,online:!!opt.online};
+  $("confNums").value="";
   renderHist(); renderCards(); renderConf(); updDraw(); save();
   showModal("🎉 Parabéns!",msg+(prize?`<br>Prêmio: <b>${prize}</b>`:"")+"<br><small>Sorteio pausado. Faça a conferência.</small>");
   setTimeout(()=>$("conf").scrollIntoView({behavior:"smooth",block:"center"}),80);
@@ -340,22 +370,31 @@ function bingo(){
   if(announce()) return;
   startConf([],"BINGO! Confira a cartela física.");
 }
+function winRow(w,i){
+  const chips=w.nums.map(n=>`<span class="ball ${drawn.includes(n)?"ok":"bad"}">${n}</span>`).join("");
+  const st=w.out?"✖ não confere":w.ok?"✅ conferido":"⏳ digite o código";
+  const inp=(!w.ok&&!w.out&&!conf.decided)?`<input class="codeIn" data-i="${i}" inputmode="numeric" placeholder="Código do ganhador" style="max-width:190px">`:"";
+  const btn=(!w.out&&!conf.decided)?`<button class="btn alt" data-a="out" data-i="${i}">Não confere</button>`:"";
+  return `<div class="ord" id="wr-${i}"><span><b>${w.who}</b> · ${st}</span><span class="balls">${chips}</span>${inp}${btn}</div>`;
+}
 function renderConf(){
   const el=$("conf"); el.classList.toggle("hide",!conf);
   if(!conf) return;
-  const b=bingos[conf.idx]||{}, dec=conf.decided;
-  $("confWho").textContent=conf.online
-    ? b.who+": os números do padrão fechado já foram conferidos abaixo. Confirme ou rejeite o bingo."
-    : conf.ids.length
-    ? b.who+" (já verificada pelo sistema). Se houver cartela física, digite os números dela abaixo."
+  const dec=conf.decided, nw=conf.winners.length;
+  $("confWho").textContent=nw>1
+    ? `🤝 ${nw} ganhadores no mesmo número. Confira o código de cada um.`
+    : conf.online ? "Os números do padrão fechado já foram conferidos abaixo. Peça o código ao ganhador."
+    : conf.ids.length ? "Cartela digital já verificada pelo sistema. Se houver cartela física, digite os números dela abaixo."
     : "Cartela física: digite os números dela para ver se todos já saíram.";
+  $("confWins").innerHTML=conf.winners.map(winRow).join("");
   if(!$("confNums").value&&conf.nums.length) $("confNums").value=conf.nums.join(" ");
   $("confRes").innerHTML=conf.nums.map(n=>`<div class="ball ${drawn.includes(n)?"ok":"bad"}" title="${drawn.includes(n)?"saiu":"não saiu"}">${n}</div>`).join("");
   const falt=conf.nums.filter(n=>!drawn.includes(n));
   $("confSum").textContent=!conf.nums.length?"":falt.length?`❌ Não saíram: ${falt.join(", ")}`:`✅ Todos os ${conf.nums.length} números já saíram`;
   $("confStatus").textContent=dec=="ok"?"· ✅ confirmada":dec=="no"?"· ❌ não confirmado":"· ⏳ aguardando";
   $("confOk").disabled=$("confNo").disabled=!!dec; $("confGo").disabled=!dec;
-  $("codeBox").classList.toggle("hide",!conf.code||!!dec);
+  $("tieBox").classList.toggle("hide",!(conf.tieAsk&&!conf.tie&&!dec));
+  $("tieRes").textContent=conf.tie?conf.tie.text:"";
   $("moreBox").classList.toggle("hide",!(dec=="ok"&&bingosLeft!==0));
   $("confGo").textContent=(dec=="ok"&&bingosLeft===0)?"🏁 Encerrar rodada":"▶ Continuar bingo";
 }
@@ -366,22 +405,65 @@ function conferir(){
 }
 function decide(v){
   if(!conf||conf.decided) return;
-  conf.decided=v; bingos[conf.idx].status=v;
-  if(v=="ok"&&bingosLeft!=null){ bingosLeft=Math.max(0,bingosLeft-1); if(bingosLeft>0) $("confMore").value=String(Math.min(10,bingosLeft)); }
+  conf.decided=v; const b=bingos[conf.idx]; b.status=v;
+  if(v=="ok"){
+    const rem=conf.winners.filter(w=>!w.out);
+    b.who=rem.map(w=>w.who).join(" + ");
+    if(conf.tie) b.note=conf.tie.text;
+    if(rem.length) b.winners=rem.map(w=>w.who);
+    if(bingosLeft!=null){ bingosLeft=Math.max(0,bingosLeft-1); if(bingosLeft>0) $("confMore").value=String(Math.min(10,bingosLeft)); }
+  }
   renderHist(); renderConf(); save();
 }
 $("confBtn").onclick=conferir;
 $("confNums").onkeydown=e=>{if(e.key=="Enter") conferir()};
+// código digitado por cada ganhador: confere na hora, sem botão
+$("confWins").addEventListener("input",e=>{
+  if(!e.target.classList.contains("codeIn")||!conf) return;
+  const i=+e.target.dataset.i, w=conf.winners[i];
+  if(w&&e.target.value.trim()===w.code){ w.ok=true; $("wr-"+i).outerHTML=winRow(w,i); save(); }
+});
+$("confWins").onclick=e=>{
+  const b=e.target.closest("button"); if(!b||!conf||conf.decided) return;
+  const w=conf.winners[+b.dataset.i]; if(!w) return;
+  if(b.dataset.a=="out"){ w.out=true; $("wr-"+b.dataset.i).outerHTML=winRow(w,+b.dataset.i); save(); }
+};
 $("confOk").onclick=()=>{
-  if(conf&&conf.code&&$("confCode").value.trim()!==conf.code){
-    showModal("Código não confere","O código digitado é diferente do código do ganhador. Peça para o jogador mostrar o código que aparece na tela do celular dele."); return; }
+  if(!conf||conf.decided) return;
+  const pend=conf.winners.filter(w=>!w.ok&&!w.out);
+  if(pend.length){ showModal("Falta conferir","Digite o código de: "+pend.map(w=>w.who).join(", ")+". Se o código não bater, toque em “Não confere” nesse ganhador."); return; }
+  const rem=conf.winners.filter(w=>!w.out);
+  if(!rem.length){ decide("no"); return; }
+  if(rem.length>1&&!conf.tie){ conf.tieAsk=true; renderConf(); save(); $("tieBox").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   decide("ok");
 };
- $("confNo").onclick=()=>decide("no");
+$("tieSplit").onclick=()=>{
+  if(!conf||conf.tie||conf.decided) return;
+  const rem=conf.winners.filter(w=>!w.out), pz=bingos[conf.idx].prize;
+  conf.tie={mode:"split",text:`🤝 Prêmio dividido entre ${rem.length} ganhadores: ${splitPrize(pz,rem.length)}.`};
+  decide("ok");
+};
+// desempate: cada ganhador recebe um número diferente; o maior ganha
+$("tieHigh").onclick=()=>{
+  if(!conf||conf.tie||conf.decided||spinning) return;
+  const rem=conf.winners.filter(w=>!w.out), pool=Array.from({length:75},(_,i)=>i+1), vals=[];
+  rem.forEach(()=>{ const k=crypto.getRandomValues(new Uint32Array(1))[0]%pool.length; vals.push(pool.splice(k,1)[0]); });
+  const g=gen; spinning=true; $("tieHigh").disabled=$("tieSplit").disabled=true; $("globe").classList.add("spin");
+  $("tieRes").textContent="🎯 Sorteando o desempate…";
+  setTimeout(()=>{
+    if(g!==gen) return;
+    $("globe").classList.remove("spin"); spinning=false; $("tieHigh").disabled=$("tieSplit").disabled=false;
+    const res=rem.map((w,i)=>({who:w.who,v:vals[i]})), best=res.reduce((a,b)=>b.v>a.v?b:a);
+    conf.winners.forEach(w=>{ if(!w.out&&w.who!==best.who) w.out=true; });
+    conf.tie={mode:"high",res,winner:best.who,text:`🎯 Desempate: ${res.map(r=>r.who+" tirou "+r.v).join("; ")}. Vencedor: ${best.who}.`};
+    decide("ok");
+  },1600);
+};
+$("confNo").onclick=()=>decide("no");
 $("confGo").onclick=()=>{
   if(!conf||!conf.decided) return;
   if(conf.decided=="ok"){ if(bingosLeft===0){ ended=true; setAuto(0); } else bingosLeft=parseInt($("confMore").value)||1; }
-  conf=null; $("confNums").value=""; $("confCode").value="";
+  conf=null; $("confNums").value="";
   renderConf(); updDraw(); renderHist(); renderCards(); save(); processQueue(); announce();
 };
 $("bingoBtn").onclick=bingo;
@@ -389,7 +471,7 @@ function renderHist(){
   $("hist").innerHTML=bingos.length?bingos.map((b,i)=>{
     const st=b.status=="ok"?"✅ Confirmado":b.status=="no"?"❌ Não confirmado":(conf&&conf.idx===i?"⏳ Em conferência":"");
     return `<div class="hist"><h3>Rodada ${b.r||1} · Bingo ${b.n}${b.prize?" · "+b.prize:""}${st?" · "+st:""}</h3>
-    <p>${b.who?b.who+" · ":""}${b.list.length} números sorteados</p>
+    <p>${b.who?b.who+" · ":""}${b.list.length} números sorteados</p>${b.note?`<p style="color:var(--gold)">${b.note}</p>`:""}
     <div class="balls">${b.list.map(n=>ballHTML(n,false)).join("")||"—"}</div></div>`}).join("")
     :'<span class="empty">Quando alguém gritar bingo, a lista de números sorteados até ali aparece aqui.</span>';
 }
@@ -421,7 +503,7 @@ $("newBtn").onclick=()=>{
 // Zerar sistema: apaga tudo, inclusive o histórico de bingos
 function zero(){
   gen++; setAuto(0); $("globe").classList.remove("spin");
-  drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.sid=newSid(); saveRoom(); renderOrders(); $("confNums").value="";
+  drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.pres={}; R.plog=[]; R.adj={}; R.adjSum={}; R.sid=newSid(); saveRoom(); renderOrders(); renderPres(); $("confNums").value="";
   $("prize").value=""; $("win").selectedIndex=0;
   try{localStorage.removeItem(KEY)}catch(e){}
   renderAll(); save();
@@ -430,12 +512,56 @@ $("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, 
 
 // ---------- sala online: este sistema é o globo único; os jogadores acompanham
 const RKEY="bingo_sala_v1";
-const R={on:false,server:"https://ntfy.sh",code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:""};
+// ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
+const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const isMq=u=>/^wss?:\/\//i.test(u);
+function MqClient(url,onMsg,onState,will){
+  const enc=new TextEncoder(),dec=new TextDecoder();
+  let ws=null,ready=false,closed=false,buf=new Uint8Array(0),subs=[],pid=1,pingT=null,retryT=null;
+  const cid="bg"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+  const str=s=>{const b=enc.encode(s);return [b.length>>8,b.length&255,...b]};
+  const rl=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o};
+  const pkt=(h,body)=>new Uint8Array([h,...rl(body.length),...body]);
+  const sendSub=t=>{ws.send(pkt(0x82,[pid>>8,pid&255,...str(t),0])); pid=(pid%65000)+1;};
+  function retry(){ if(closed) return; clearTimeout(retryT); retryT=setTimeout(open,3000); }
+  function open(){
+    if(closed) return; ready=false; buf=new Uint8Array(0);
+    try{ ws=new WebSocket(url,"mqtt"); }catch(e){ retry(); return; }
+    ws.binaryType="arraybuffer";
+    ws.onopen=()=>{ // "testamento": o servidor publica isto sozinho se a conexão cair (aba fechada, sem sinal)
+      let wb=[]; if(will){ const w=enc.encode(JSON.stringify(will.payload)); wb=[...str(will.topic),w.length>>8,w.length&255,...w]; }
+      ws.send(pkt(0x10,[...str("MQTT"),4,will?0x26:2,0,60,...str(cid),...wb])); };
+    ws.onmessage=e=>feed(new Uint8Array(e.data));
+    ws.onclose=()=>{ ready=false; clearInterval(pingT); onState(false); retry(); };
+    ws.onerror=()=>{};
+  }
+  function feed(d){
+    const n=new Uint8Array(buf.length+d.length); n.set(buf); n.set(d,buf.length); buf=n;
+    while(buf.length>=2){
+      let i=1,len=0,mul=1,b;
+      do{ if(i>=buf.length) return; b=buf[i++]; len+=(b&127)*mul; mul*=128; }while(b&128);
+      if(buf.length<i+len) return;
+      const h=buf[0], body=buf.slice(i,i+len); buf=buf.slice(i+len);
+      const type=h>>4;
+      if(type==2){ ready=true; subs.forEach(sendSub); clearInterval(pingT); pingT=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},30000); onState(true); }
+      else if(type==3){ const tl=(body[0]<<8)|body[1], topic=dec.decode(body.slice(2,2+tl)); let off=2+tl; if((h>>1)&3) off+=2; onMsg(topic,dec.decode(body.slice(off))); }
+    }
+  }
+  open();
+  return {
+    sub(t){ subs.push(t); if(ready) sendSub(t); },
+    pub(t,obj,retain){ if(!ready) throw new Error("offline"); ws.send(pkt(0x30|(retain?1:0),[...str(t),...enc.encode(typeof obj=="string"?obj:JSON.stringify(obj))])); },
+    close(){ closed=true; clearTimeout(retryT); clearInterval(pingT); try{ws.close()}catch(e){} },
+    get ready(){return ready}
+  };
+}
+const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{}};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>"R$ "+v.toFixed(2).replace(".",",");
 function onOrder(m){
   if(!R.on||m.sid!==R.sid||!m.oid||R.orders.some(o=>o.oid===m.oid)) return;
   const qty=Math.max(1,Math.min(200,parseInt(m.qty)||1));
+  if(isBannedP(cleanId(m.cid),esc(String(m.name||"Jogador").slice(0,30)))) return;
   R.orders.push({oid:String(m.oid).slice(0,16).replace(/[^a-z0-9]/gi,""),name:esc(String(m.name||"Jogador").slice(0,30)),qty,amount:+(qty*R.price).toFixed(2),status:"pend"});
   saveRoom(); renderOrders();
 }
@@ -461,8 +587,8 @@ const rnd=(a,n)=>{const u=crypto.getRandomValues(new Uint32Array(n));return Arra
 const newSid=()=>rnd("abcdefghijklmnopqrstuvwxyz0123456789",8);
 const newCode=()=>rnd("ABCDEFGHJKLMNPQRSTUVWXYZ23456789",6);
 const topicUrl=()=>`${R.server}/bingo-${R.code.toLowerCase()}`;
-function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link}))}catch(e){}}
-function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";}}catch(e){} if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
+function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum}))}catch(e){}}
+function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
 function roomUI(msg){
   $("rCode").value=R.code; $("rServer").value=R.server;
   $("rOn").textContent=R.on?"Desligar sala":"Ligar sala"; $("rNew").disabled=R.on; $("rServer").disabled=R.on;
@@ -471,8 +597,8 @@ function roomUI(msg){
 function roomState(){
   const b=bingos[bingos.length-1];
   return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,
-          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),
-          bingo:b?{n:b.n,who:b.who,status:b.status||""}:null};
+          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100),
+          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||""}:null};
 }
 function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
 async function doPub(){
@@ -480,49 +606,128 @@ async function doPub(){
   const s=roomState(), key=JSON.stringify(s); if(key===R.last) return;
   R.ts=Math.max(Date.now(),R.ts+1); s.ts=R.ts;
   try{
-    const r=await fetch(topicUrl(),{method:"POST",body:JSON.stringify(s)});
+    let r;
+    if(isMq(R.server)){ if(!R.mq||!R.mq.ready) throw new Error("offline"); R.mq.pub("bingo/"+R.code.toLowerCase()+"/s",s,true); r={ok:true}; }
+    else r=await fetch(topicUrl(),{method:"POST",body:JSON.stringify(s)});
     if(r.ok){R.last=key; roomUI("🟢 Sala ligada · código "+R.code+". Os jogadores já podem entrar.");}
-    else{ roomUI(r.status==429?"⚠️ O servidor público limitou as mensagens (muitos envios). Tentando de novo em instantes. Para eventos grandes, use um servidor ntfy próprio.":"⚠️ O servidor recusou o envio (erro "+r.status+"). Tentando de novo…"); R.tm=setTimeout(doPub,r.status==429?30000:8000); }
+    else{ roomUI(r.status==429?"⚠️ O servidor limitou as mensagens (muitos envios). Tentando de novo em instantes.":"⚠️ O servidor recusou o envio (erro "+r.status+"). Tentando de novo…"); R.tm=setTimeout(doPub,r.status==429?30000:8000); }
   }catch(e){ roomUI("🟡 Sem conexão com o servidor. Tentando de novo…"); R.tm=setTimeout(doPub,5000); }
 }
+function closeNet(){ if(R.es){R.es.close();R.es=null;} if(R.mq){R.mq.close();R.mq=null;} }
 function listen(){
-  if(R.es) R.es.close();
+  closeNet();
+  if(isMq(R.server)){
+    const base="bingo/"+R.code.toLowerCase();
+    R.mq=MqClient(R.server,(t,p)=>{
+      try{ const m=JSON.parse(p); if(t.startsWith(base+"/o/")) onOrder(m); else if(t.startsWith(base+"/b/")) onCall(m); else if(t.startsWith(base+"/p/")) onPresence(t.split("/").pop(),m); }catch(x){}
+    },ok=>{ if(!R.on) return; if(ok){ R.last=""; roomUI("🟢 Conectado ao servidor. Publicando a sala…"); pub(); } else roomUI("🟡 Sem conexão com o servidor. Tentando reconectar…"); });
+    R.mq.sub(base+"/o/#"); R.mq.sub(base+"/b/#"); R.mq.sub(base+"/p/#");
+    return;
+  }
   R.es=new EventSource(topicUrl()+"/sse?since=all");
   R.es.addEventListener("message",e=>{
     try{const m=JSON.parse(JSON.parse(e.data).message); if(m&&m.t==="b") onCall(m); else if(m&&m.t==="o") onOrder(m);}catch(x){}
   });
 }
+// ---------- presença: quem está na sala, cartelas de cada um, excluir e ajustar cartelas (só o apresentador vê)
+const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const lc=t=>String(t||"").toLowerCase();
+const cleanId=t=>String(t||"").replace(/[^a-z0-9]/gi,"").slice(0,24);
+const isBannedP=(cid,name)=>R.ban.some(b=>(cid&&b.c===cid)||(b.n&&lc(b.n)===lc(name)));
+function plogAdd(e){ R.plog.push(e); if(R.plog.length>200) R.plog=R.plog.slice(-200); }
+function onPresence(id,m){
+  id=cleanId(id); if(!id) return;
+  const on=m.on==1, name=esc(String(m.n||"Jogador").slice(0,30)), cid=cleanId(m.cid), rec=R.pres[id];
+  if(isBannedP(cid,name)){ if(rec){ delete R.pres[id]; saveRoom(); renderPres(); } return; }
+  if(!rec||rec.on!==on) plogAdd({t:on?(+m.ts||Date.now()):Date.now(),n:name,on});
+  R.pres[id]={n:name,on,cid:cid||(rec&&rec.cid)||"",c:m.c!=null?(parseInt(m.c)||0):(rec?rec.c:0)};
+  saveRoom(); renderPres();
+}
+const paidBy=n=>R.orders.filter(o=>o.status=="paid"&&o.name===n).reduce((a,o)=>a+o.qty,0);
+function renderPres(){
+  const ent=Object.entries(R.pres).filter(([,p])=>p.on).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR"));
+  $("presN").textContent=ent.length;
+  const tot=ent.reduce((a,[,p])=>a+(p.c||0),0);
+  $("presNames").innerHTML=!isMq(R.server)?'<span class="empty">A lista de jogadores funciona com o servidor padrão (wss://…).</span>':
+    ent.length?ent.map(([id,p])=>{
+      const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=R.price>0&&(p.c||0)>pd+gv?" ⚠️":"";
+      const btns=p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"";
+      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
+    }).join(""):'<span class="empty">Ninguém na sala ainda.</span>';
+  $("presTotal").textContent=ent.length?`Total de cartelas na sala: ${tot}`+(R.price>0?" · ⚠️ = mais cartelas do que pagou ou ganhou":""):"";
+  $("presLog").innerHTML=R.plog.length?R.plog.slice(-40).reverse().map(e=>`<div>${hhmm(e.t)} · <b>${e.n}</b> ${e.msg?e.msg:e.ban?"foi excluído 🚫":e.on?"entrou ✅":"saiu 🚪"}</div>`).join(""):"Nenhuma entrada ou saída ainda.";
+  $("banN").textContent=R.ban.length;
+  $("banList").innerHTML=R.ban.length?R.ban.map((b,i)=>`<div class="ord"><span>🚫 <b>${b.n}</b></span><button class="btn alt" data-a="unban" data-i="${i}">Readmitir</button></div>`).join(""):'<span class="empty">Ninguém excluído.</span>';
+}
+// excluir: some da lista, não consegue voltar a esta sala; suas mensagens passam a ser ignoradas
+function banPlayer(id){
+  const p=R.pres[id]; if(!p) return;
+  if(!R.ban.some(b=>(p.cid&&b.c===p.cid)||lc(b.n)===lc(p.n))) R.ban.push({c:p.cid||"",n:p.n});
+  Object.keys(R.pres).forEach(k=>{ const q=R.pres[k]; if((p.cid&&q.cid===p.cid)||lc(q.n)===lc(p.n)) delete R.pres[k]; });
+  plogAdd({t:Date.now(),n:p.n,ban:1});
+  R.orders.forEach(o=>{ if(o.status=="pend"&&lc(o.name)===lc(p.n)) o.status="cancel"; });
+  R.queue=R.queue.filter(m=>lc(m.name)!==lc(p.n));
+  if(conf&&!conf.decided){ conf.winners.forEach(w=>{ if(lc(w.who).startsWith("online: "+lc(p.n)+" ·")) w.out=true; }); renderConf(); }
+  saveRoom(); renderPres(); renderOrders(); pub(); save();
+}
+// adicionar (+) ou remover (-) cartelas de um jogador
+function adjustPlayer(id,d){
+  const p=R.pres[id];
+  if(!p||!p.cid||!R.mq||!R.mq.ready){ showModal("Sem conexão","Não consegui enviar agora. Tente de novo em instantes."); return; }
+  const list=(R.adj[p.cid]||[]).slice(-29); list.push({k:rnd("abcdefghijklmnopqrstuvwxyz0123456789",6),d,s:R.sid,ts:Date.now()});
+  try{ R.mq.pub("bingo/"+R.code.toLowerCase()+"/u/"+p.cid,{a:list},true); }
+  catch(e){ showModal("Sem conexão","Não consegui enviar agora. Tente de novo em instantes."); return; }
+  R.adj[p.cid]=list; R.adjSum[p.cid]=(R.adjSum[p.cid]||0)+d;
+  plogAdd({t:Date.now(),n:p.n,msg:(d>0?"recebeu +":"perdeu ")+Math.abs(d)+" cartela(s) do apresentador"});
+  saveRoom(); renderPres();
+}
+$("presBox").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, id=b.dataset.id, p=R.pres[id];
+  if(a=="unban"){ R.ban.splice(+b.dataset.i,1); saveRoom(); renderPres(); pub(); return; }
+  if(!p) return;
+  if(a=="ban") showModal("Excluir jogador?",`<b>${p.n}</b> será removido e não poderá voltar a esta sala. Para jogar de novo, só em uma nova sala.`,()=>banPlayer(id),"Sim, excluir");
+  if(a=="add"||a=="del") showModal(a=="add"?"Adicionar cartelas":"Remover cartelas",`Para <b>${p.n}</b> (tem ${p.c||0}).<br><input id="adjQty" type="number" min="1" max="200" value="1" style="margin-top:10px;text-align:center">`,
+    ()=>adjustPlayer(id,(a=="add"?1:-1)*Math.max(1,Math.min(200,parseInt($("adjQty").value)||1))),a=="add"?"Adicionar":"Remover");
+});
+$("presClear").onclick=()=>{ R.plog=[]; Object.keys(R.pres).forEach(k=>{ if(!R.pres[k].on) delete R.pres[k]; }); saveRoom(); renderPres(); };
 // um jogador cantou bingo: pausa e já confere os números do padrão
 function onCall(m){
   if(!R.on||m.sid!==R.sid||m.round!==round) return;
-  m.name=esc(String(m.name||"Jogador").slice(0,30)); m.code=String(m.code||"").replace(/\D/g,"").slice(0,8); m.card=parseInt(m.card)||0;
-  const k=m.round+"|"+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k);
+  m.name=esc(String(m.name||"Jogador").slice(0,30)); m.code=String(m.code||"").replace(/\D/g,"").slice(0,8); m.card=parseInt(m.card)||0; m.balls=parseInt(m.balls)||0;
+  if(isBannedP(cleanId(m.cid),m.name)) return;
+  const k=m.round+"|"+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k); saveRoom();
+  // bingo no mesmo número que já está em conferência: entra como mais um ganhador
+  if(conf&&!conf.decided&&m.balls>0&&conf.balls===m.balls){
+    if(conf.winners.some(w=>w.who===winnerFrom(m).who)) return;
+    conf.winners.push(winnerFrom(m)); conf.online=true;
+    $("confNote").textContent="➕ Mais um ganhador no mesmo número: "+m.name+" (cartela #"+m.card+").";
+    renderConf(); save(); return;
+  }
   R.queue.push(m); processQueue();
 }
 function processQueue(){
   if(conf||!R.queue.length) return false;
   const m=R.queue.shift();
-  const nums=[...new Set((m.nums||[]).map(Number).filter(n=>n>=1&&n<=75))];
-  startConf([],`${m.name} cantou BINGO com a cartela #${m.card}!`,{who:`Online: ${m.name} · cartela #${m.card}`,nums,online:true,code:m.code});
+  startConf([],`${m.name} cantou BINGO com a cartela #${m.card}!`,{winners:[winnerFrom(m)],online:true});
   return true;
 }
 $("rOn").onclick=()=>{
-  if(R.on){ R.on=false; if(R.es) R.es.close(); saveRoom(); roomUI("Sala desligada."); return; }
-  R.server=($("rServer").value.trim()||"https://ntfy.sh").replace(/\/+$/,"");
-  if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; R.seen=new Set(); saveRoom(); roomUI("🟡 Ligando a sala…"); listen(); pub();
+  if(R.on){ R.on=false; closeNet(); saveRoom(); roomUI("Sala desligada."); return; }
+  R.server=($("rServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
+  if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; saveRoom(); roomUI("🟡 Ligando a sala…"); listen(); pub();
 };
 // link do jogador: já abre a sala com o código preenchido
 function playerLink(){
   const base=($("rLink").value.trim()||"").split("?")[0]; if(!base) return "";
-  let u=base+"?sala="+R.code; if(R.server!=="https://ntfy.sh") u+="&servidor="+encodeURIComponent(R.server); return u;
+  let u=base+"?sala="+R.code; if(R.server!==DEFAULT_SRV) u+="&servidor="+encodeURIComponent(R.server); return u;
 }
 function needLink(){ const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
 $("rWa").onclick=()=>{ const l=needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
 $("rCopy").onclick=()=>{ const l=needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
-$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); saveRoom(); roomUI("Novo código gerado: "+R.code); };
+$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.adj={}; R.adjSum={}; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
 
 // início: recupera a última rodada salva
-load(); loadRoom(); applyMode(); renderAll(); roomUI(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); listen(); pub();}
+load(); loadRoom(); applyMode(); renderAll(); roomUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); listen(); pub();}
 const a0=parseInt($("auto").value)||0; if(a0&&drawn.length<75) setAuto(a0);
 </script>
 </body>
