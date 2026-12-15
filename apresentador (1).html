@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo – Globo Automático</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1840;--panel:#27235a;--line:#3b3680;--tx:#f6f3ff;--mut:#b4aee0;--gold:#ffc83d;--B:#3d8bff;--I:#ff5d73;--N:#f5f5f5;--G:#2fc98e;--O:#ff9f3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2,.num,button{font-family:"Baloo 2",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:2rem;color:var(--gold)}
+.tabs{display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px}
+.tabs button{border:0;background:none;color:var(--mut);padding:8px 18px;border-radius:999px;font-size:1rem;cursor:pointer;font-weight:700}
+.tabs button.on{background:var(--gold);color:#241d00}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+h2{margin:0 0 10px;font-size:1.2rem}
+label{font-size:.85rem;color:var(--mut);display:block;margin-bottom:4px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#16133a;color:var(--tx);font:inherit}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-size:1.05rem;font-weight:800;cursor:pointer;background:var(--gold);color:#241d00}
+.btn.alt{background:#3b3680;color:var(--tx)}
+.btn.bingo{background:var(--I);color:#fff;font-size:1.3rem}
+.btn:disabled{opacity:.5;cursor:default}
+.prize{text-align:center;background:#16133a;border:2px dashed var(--gold);border-radius:14px;padding:10px;margin-top:10px}
+.prize small{color:var(--mut);display:block}
+.prize b{font-family:"Baloo 2";font-size:1.6rem;color:var(--gold)}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:14px}
+.globe{position:relative;width:200px;height:200px;border-radius:50%;border:5px solid #8a84d6;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),rgba(255,255,255,.05) 55%,rgba(0,0,0,.25));overflow:hidden}
+.globe .in{position:absolute;inset:0}
+.globe.spin .in{animation:rot .5s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.globe i{position:absolute;width:30px;height:30px;border-radius:50%;box-shadow:inset -4px -4px 8px rgba(0,0,0,.3)}
+.pipe{width:44px;height:14px;background:#8a84d6;border-radius:0 0 12px 12px;margin-top:-10px}
+.cur{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;text-align:center;line-height:1;color:#10102a;background:#555;box-shadow:inset -8px -8px 16px rgba(0,0,0,.3)}
+.cur small{display:block;font-size:1.1rem;font-weight:800}
+.cur .num{font-size:3rem;font-weight:800}
+.cur.fall{animation:fall .9s cubic-bezier(.3,1.4,.5,1)}
+@keyframes fall{0%{transform:translateY(-170px) scale(.4);opacity:0}30%{opacity:1}100%{transform:none}}
+.balls{display:flex;flex-wrap:wrap;gap:6px}
+.ball{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-family:"Baloo 2";color:#10102a;font-size:.95rem;box-shadow:inset -3px -3px 6px rgba(0,0,0,.25)}
+.ball.last{outline:3px solid var(--gold);outline-offset:2px}
+.B{background:var(--B)}.I{background:var(--I)}.N{background:var(--N)}.G{background:var(--G)}.O{background:var(--O)}
+.empty{color:var(--mut);font-size:.9rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.cart{background:#fff;color:#111;border-radius:12px;padding:8px;border:3px solid transparent}
+.cart.man .grid span{cursor:pointer}
+.cart.win{border-color:var(--gold);box-shadow:0 0 0 4px rgba(255,200,61,.5)}
+.cart h3{margin:0 0 4px;font-family:"Baloo 2";font-size:.95rem;display:flex;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;text-align:center}
+.grid b{font-family:"Baloo 2";color:#fff;border-radius:6px;font-size:.9rem}
+.grid span{padding:6px 0;background:#eeeaff;border-radius:6px;font-weight:800;font-size:.95rem}
+.grid span.m{background:var(--I);color:#fff}
+.hist{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.hist h3{margin:0 0 6px;font-family:"Baloo 2"}
+.hist p{margin:0 0 6px;color:var(--mut);font-size:.9rem}
+.modal{position:fixed;inset:0;background:rgba(10,8,30,.8);display:none;place-items:center;z-index:9;padding:16px}
+.modal.on{display:grid}
+.modal div{background:var(--panel);border:3px solid var(--gold);border-radius:22px;padding:28px;max-width:420px;text-align:center;animation:fall .7s}
+.modal h2{font-size:2.2rem;color:var(--gold)}
+.hide{display:none}
+.prem #balls .ball{outline:3px solid #ffd400;outline-offset:2px}
+.moreBox{display:flex;gap:8px;align-items:center}
+.moreBox.hide{display:none}
+.ord{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ord button{padding:6px 12px;font-size:.9rem}
+.confbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.ball.ok{background:var(--G)}
+.ball.bad{background:var(--I);color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>🎱 Bingo</h1>
+  <div class="tabs">
+    <button id="tG" class="on">Somente globo</button>
+    <button id="tC">Bingo completo</button>
+  </div>
+</header>
+
+<section class="card" id="room">
+  <h2>🌐 Sala online (vários jogadores)</h2>
+  <div class="row">
+    <div><label for="rCode">Código da sala (informe aos jogadores)</label><input id="rCode" readonly></div>
+    <button class="btn" id="rOn">Ligar sala</button>
+    <button class="btn alt" id="rNew">Novo código</button>
+  </div>
+  <details style="margin-top:8px"><summary class="empty">Servidor</summary>
+    <div style="margin-top:8px"><input id="rServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+  <div class="row" style="margin-top:10px">
+    <div><label for="rPrice">Preço por cartela (R$)</label><input id="rPrice" type="number" min="0" step="0.5" placeholder="0 = grátis"></div>
+    <div><label for="rPix">Chave PIX (celular: +5511999999999)</label><input id="rPix" placeholder="CPF, e-mail, celular ou chave aleatória"></div>
+    <div><label for="rPixName">Nome do recebedor</label><input id="rPixName" maxlength="25"></div>
+    <div><label for="rPixCity">Cidade</label><input id="rPixCity" maxlength="15"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label for="rLink">Endereço onde você hospedou o bingo-cartelas.html</label><input id="rLink" placeholder="https://seusite.com/bingo-cartelas.html"></div>
+    <button class="btn" id="rWa">Enviar link no WhatsApp</button>
+    <button class="btn alt" id="rCopy">Copiar link</button>
+  </div>
+  <p class="empty" id="rSt" style="margin:8px 0 0">Sala desligada. Ligue para os jogadores acompanharem este globo com o arquivo bingo-cartelas.html.</p>
+  <div id="presBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+    <b>👥 Jogadores na sala agora: <span id="presN">0</span></b>
+    <div id="presNames" style="margin-top:6px"></div>
+    <div class="empty" id="presTotal" style="margin-top:4px"></div>
+    <details style="margin-top:6px"><summary class="empty">Excluídos (<span id="banN">0</span>)</summary>
+      <div id="banList" style="margin-top:6px"></div>
+    </details>
+    <details style="margin-top:6px"><summary class="empty">Quem entrou e quem saiu</summary>
+      <div id="presLog" style="margin-top:6px;font-size:.9rem"></div>
+      <button class="btn alt" id="presClear" style="margin-top:8px;padding:6px 12px;font-size:.9rem">Limpar histórico</button>
+    </details>
+  </div>
+  <div id="orders" style="margin-top:10px"></div>
+</section>
+
+<section class="card">
+  <div class="row">
+    <div><label for="prize">Prêmio da rodada (valor ou item)</label><input id="prize" placeholder="Ex.: R$ 100,00 ou uma cesta"></div>
+    <div id="winBox" class="hide"><label for="win">Vence com</label>
+      <select id="win"><option value="linha">Somente linha</option><option value="coluna">Somente coluna</option><option value="ou">Linha ou coluna</option><option value="qualquer">Linha, coluna ou diagonal</option><option value="cheia">Cartela cheia</option></select></div>
+    <div><label for="auto">Sorteio automático</label>
+      <select id="auto"><option value="0">Desligado</option><option value="4000">A cada 4 s</option><option value="7000">A cada 7 s</option><option value="12000">A cada 12 s</option></select></div>
+  </div>
+  <div class="prize"><small>Prêmio desta rodada</small><b id="prizeShow">—</b></div>
+</section>
+
+<section class="card" id="buy" style="display:none">
+  <h2>Comprar cartelas</h2>
+  <div class="row">
+    <div><label for="who">Nome do jogador (opcional)</label><input id="who" placeholder="Nome"></div>
+    <div><label for="qty">Quantidade</label><input id="qty" type="number" min="1" max="500" value="1"></div>
+    <div><label for="price">Valor por cartela (R$)</label><input id="price" type="number" min="0" step="0.5" value="5"></div>
+    <div><label for="fill">Preenchimento automático</label><select id="fill"><option value="1">Ligado</option><option value="0">Desligado (marcar no clique)</option></select></div>
+    <button class="btn" id="buyBtn">Comprar</button>
+  </div>
+  <p class="empty" id="sales">Nenhuma cartela vendida ainda.</p>
+</section>
+
+<section class="card">
+  <div class="stage">
+    <div class="globe" id="globe"><div class="in" id="gin"></div></div>
+    <div class="pipe"></div>
+    <div class="cur" id="cur"><span class="num">?</span></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button class="btn" id="drawBtn">Girar globo</button>
+      <button class="btn bingo" id="bingoBtn">BINGO!</button>
+      <button class="btn alt" id="newBtn">Nova rodada</button>
+      <button class="btn alt" id="zeroBtn">Zerar sistema</button>
+    </div>
+  </div>
+  <div class="prize hide" id="endMsg" style="border-style:solid"><small>Fim das jogadas desta rodada</small><b>🏁 Rodada encerrada</b><small>Clique em Nova rodada para recomeçar.</small></div>
+  <h2 style="margin-top:16px">Bolas sorteadas (<span id="cnt">0</span>/75)</h2>
+  <div class="balls" id="balls"><span class="empty">Nenhuma bola ainda.</span></div>
+</section>
+
+<section class="card hide" id="conf" style="border:2px solid var(--gold)">
+  <h2>⏸ Bingo em conferência <span id="confStatus" style="font-size:.9rem;color:var(--gold)"></span></h2>
+  <p class="empty" id="confWho" style="margin:0 0 10px"></p>
+  <div class="row">
+    <div><label for="confNums">Números da cartela (separe por espaço ou vírgula)</label><input id="confNums" inputmode="numeric" placeholder="Ex.: 5 18 33 47 62"></div>
+    <button class="btn alt" id="confBtn">Conferir números</button>
+  </div>
+  <div class="balls" id="confRes" style="margin-top:10px"></div>
+  <p id="confSum" style="margin:8px 0 0;font-weight:700"></p>
+  <p id="confNote" class="empty" style="margin:8px 0 0"></p>
+  <div id="confWins" style="margin-top:8px"></div>
+  <div id="tieBox" class="hide" style="margin-top:12px;border:2px dashed var(--gold);border-radius:14px;padding:12px">
+    <b>🤝 Mais de um ganhador ao mesmo tempo. Todos ganham. Como decidir?</b>
+    <div class="confbtns">
+      <button class="btn" id="tieSplit">🤝 Dividir o prêmio</button>
+      <button class="btn alt" id="tieHigh">🎯 Desempate: maior número ganha</button>
+    </div>
+  </div>
+  <div id="tieRes" style="margin-top:8px;font-weight:700"></div>
+  <div class="confbtns">
+    <button class="btn" id="confOk">✅ Conferência confirmada</button>
+    <button class="btn alt" id="confNo">❌ Bingo não confirmado</button>
+    <div class="moreBox hide" id="moreBox"><label style="margin:0">Continuar por mais</label>
+      <select id="confMore" style="width:auto"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select><span>bingo(s)</span></div>
+    <button class="btn" id="confGo" style="background:var(--G);color:#04281a">▶ Continuar bingo</button>
+  </div>
+</section>
+
+<section class="card" id="cardsBox" style="display:none">
+  <h2>Cartelas em jogo (<span id="nc">0</span>)</h2>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section class="card">
+  <h2>Bingos cantados</h2>
+  <p class="empty" style="margin:0 0 8px">O histórico fica salvo no aparelho e só some em <b>Zerar sistema</b>.</p>
+  <div id="hist"><span class="empty">Quando alguém gritar bingo, a lista de números sorteados até ali aparece aqui.</span></div>
+</section>
+</main>
+
+<div class="modal" id="modal"><div>
+  <h2>🎉 Parabéns!</h2>
+  <p id="mMsg" style="font-size:1.1rem"></p>
+  <span style="display:flex;gap:10px;justify-content:center"><button class="btn alt hide" id="mNo">Cancelar</button><button class="btn" id="mOk">Continuar</button></span>
+</div></div>
+
+<script>
+const COL=["B","I","N","G","O"], COLORS=["#3d8bff","#ff5d73","#f5f5f5","#2fc98e","#ff9f3d"], KEY="bingo_v1";
+const $=id=>document.getElementById(id);
+let mode="globo", drawn=[], cards=[], bingos=[], spinning=false, timer=null, sold=0, revenue=0, round=1, gen=0, onOk=null, conf=null, ended=false, bingosLeft=null;
+const letter=n=>COL[Math.min(4,Math.floor((n-1)/15))];
+const FIELDS=["prize","win","auto","fill","qty","price"];
+
+// ---- salvar / recuperar (continua se fechar o programa ou faltar luz)
+function save(){
+  try{
+    const d={mode,drawn,cards:cards.map(c=>({...c,m:[...c.m]})),bingos,sold,revenue,round,conf,ended,bingosLeft};
+    FIELDS.forEach(k=>d[k]=$(k).value);
+    localStorage.setItem(KEY,JSON.stringify(d));
+  }catch(e){}
+  pub();
+}
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(!d) return;
+    mode=d.mode||"globo"; drawn=d.drawn||[]; bingos=d.bingos||[]; sold=d.sold||0; revenue=d.revenue||0; round=d.round||1; conf=d.conf||null; if(conf&&!conf.winners){ conf.winners=[{who:(bingos[conf.idx]||{}).who||"Ganhador",card:0,code:conf.code||"",nums:conf.nums||[],ok:!conf.code,out:false}]; conf.nums=[]; conf.balls=drawn.length; } ended=!!d.ended; bingosLeft=d.bingosLeft==null?null:d.bingosLeft;
+    cards=(d.cards||[]).map(c=>({...c,m:new Set(c.m||[])}));
+    FIELDS.forEach(k=>{if(d[k]!=null) $(k).value=d[k]});
+  }catch(e){}
+}
+document.addEventListener("input",save); document.addEventListener("change",save);
+
+// bolinhas dentro do globo
+$("gin").innerHTML=Array.from({length:14},(_,i)=>{
+  const a=i/14*6.283, r=i%2?58:30;
+  return `<i style="left:${85+Math.cos(a)*r}px;top:${85+Math.sin(a)*r}px;background:${COLORS[i%5]}"></i>`}).join("");
+
+function applyMode(){
+  $("tG").classList.toggle("on",mode=="globo"); $("tC").classList.toggle("on",mode=="completo");
+  const c=mode=="completo";
+  $("buy").style.display=$("cardsBox").style.display=c?"":"none";
+  $("winBox").classList.toggle("hide",!c);
+}
+function setMode(m){mode=m; applyMode(); save();}
+$("tG").onclick=()=>setMode("globo"); $("tC").onclick=()=>setMode("completo");
+$("prize").oninput=()=>{$("prizeShow").textContent=$("prize").value.trim()||"—"; setPrem();};
+
+function makeCard(){
+  const c=COL.map((_,k)=>{
+    const s=new Set(); while(s.size<5) s.add(k*15+1+Math.floor(Math.random()*15)); return [...s];
+  });
+  c[2][2]=0; return c; // 0 = espaço livre
+}
+function salesText(){
+  $("sales").textContent=sold?`${sold} cartela(s) vendida(s) · Arrecadado: R$ ${revenue.toFixed(2).replace(".",",")}`:"Nenhuma cartela vendida ainda.";
+}
+function buy(){
+  const q=Math.max(1,Math.min(500,parseInt($("qty").value)||1));
+  const who=$("who").value.trim()||"Jogador";
+  for(let i=0;i<q;i++) cards.push({id:cards.length+1,who,g:makeCard(),auto:$("fill").value=="1",m:new Set()});
+  const p=parseFloat($("price").value)||0; sold+=q; revenue+=q*p;
+  salesText(); renderCards(); save();
+}
+$("buyBtn").onclick=buy;
+
+function lines(g){
+  const L=[]; for(let i=0;i<5;i++){L.push(g[i].map((_,r)=>[i,r]));L.push(g.map((_,k)=>[k,i]));}
+  L.push([0,1,2,3,4].map(i=>[i,i])); L.push([0,1,2,3,4].map(i=>[i,4-i])); return L;
+}
+const isHit=(c,v)=>v===0||(drawn.includes(v)&&(c.auto||c.m.has(v)));
+function wins(card){
+  const g=card.g, hit=v=>isHit(card,v);
+  const m=$("win").value;
+  if(m=="cheia") return g.every(c=>c.every(hit));
+  if(m=="coluna") return g.some(c=>c.every(hit));
+  if(m=="ou") return g.some(c=>c.every(hit)) || [0,1,2,3,4].some(r=>g.every(c=>hit(c[r])));
+  if(m=="linha") return [0,1,2,3,4].some(r=>g.every(c=>hit(c[r])));
+  return lines(g).some(l=>l.every(([a,b])=>hit(g[a][b])));
+}
+function renderCards(){
+  $("nc").textContent=cards.length;
+  $("cards").innerHTML=cards.map(c=>{
+    let cells="";
+    for(let r=0;r<5;r++) for(let k=0;k<5;k++){
+      const v=c.g[k][r]; cells+=`<span data-c="${c.id}" data-v="${v}" class="${isHit(c,v)?"m":""}">${v||"★"}</span>`;
+    }
+    const head=COL.map((l,i)=>`<b style="background:${COLORS[i]};color:${i==2?"#222":"#fff"}">${l}</b>`).join("");
+    return `<div class="cart ${wins(c)?"win":""} ${c.auto?"":"man"}"><h3><span>#${c.id}${wins(c)?" 🏆":""}</span><span>${c.who}</span></h3><div class="grid">${head}${cells}</div></div>`;
+  }).join("")||'<span class="empty">Compre cartelas para começar.</span>';
+}
+$("cards").onclick=e=>{
+  const t=e.target, id=+t.dataset.c, v=+t.dataset.v;
+  if(!id||!v) return;
+  const c=cards[id-1]; if(!c||c.auto||!drawn.includes(v)) return;
+  c.m.has(v)?c.m.delete(v):c.m.add(v); renderCards(); save(); announce();
+};
+function ballHTML(n,last){return `<div class="ball ${letter(n)} ${last?"last":""}" title="${letter(n)}-${n}">${n}</div>`}
+function renderBalls(){
+  $("cnt").textContent=drawn.length;
+  $("balls").innerHTML=drawn.length?drawn.map((n,i)=>ballHTML(n,i==drawn.length-1)).join(""):'<span class="empty">Nenhuma bola ainda.</span>';
+}
+function showCur(n,anim){
+  const cur=$("cur");
+  if(!n){cur.style.background="#555";cur.innerHTML='<span class="num">?</span>';return}
+  cur.style.background=COLORS[COL.indexOf(letter(n))];
+  cur.innerHTML=`<div><small>${letter(n)}</small><span class="num">${n}</span></div>`;
+  if(anim){cur.classList.remove("fall"); void cur.offsetWidth; cur.classList.add("fall");}
+}
+
+function updDraw(){ $("drawBtn").disabled=drawn.length>=75||!!conf||ended||spinning; }
+function draw(){
+  if(spinning||conf||ended||drawn.length>=75||$("modal").classList.contains("on")) return;
+  const g=gen;
+  spinning=true; $("drawBtn").disabled=true; $("globe").classList.add("spin");
+  setTimeout(()=>{
+    if(g!==gen) return; // rodada foi reiniciada durante o giro
+    let n; do{n=1+Math.floor(Math.random()*75)}while(drawn.includes(n));
+    drawn.push(n); $("globe").classList.remove("spin");
+    showCur(n,true); renderBalls(); renderCards(); save(); announce();
+    spinning=false; updDraw();
+    if(drawn.length>=75) setAuto(0);
+  },1500);
+}
+$("drawBtn").onclick=draw;
+
+function setAuto(ms){
+  clearInterval(timer); timer=null;
+  if(ms>0) timer=setInterval(()=>{ if(drawn.length) draw(); },ms); else $("auto").value="0";
+}
+$("auto").onchange=()=>setAuto(parseInt($("auto").value));
+$("win").onchange=()=>{renderCards(); announce();};
+
+// Bingo: pausa o sorteio e abre a conferência (cartela digital ou física)
+const money2=v=>"R$ "+v.toFixed(2).replace(".",",");
+// divide o prêmio: se for valor em R$, calcula a parte de cada um
+function splitPrize(p,n){
+  const m=String(p||"").match(/^\s*(?:R\$)?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s*$/i);
+  if(m){ const v=parseFloat(m[1].replace(/\./g,"")+"."+(m[2]||"0")); if(!isNaN(v)&&v>0) return money2(v/n)+" para cada um"; }
+  return p?`o prêmio "${p}" fica dividido entre eles`:"prêmio dividido entre eles";
+}
+function winnerFrom(m){
+  const nums=[...new Set((m.nums||[]).map(Number).filter(n=>n>=1&&n<=75))];
+  return {who:`Online: ${m.name} · cartela #${m.card}`,card:m.card,code:m.code||"",nums,ok:!m.code,out:false};
+}
+function startConf(ids,msg,opt){
+  opt=opt||{};
+  const prize=$("prize").value.trim();
+  const ws=opt.winners||(ids.length?ids.map(i=>{const c=cards[i-1];return {who:`Cartela #${c.id} (${c.who})`,card:c.id,code:"",nums:[],ok:true,out:false}}):[{who:"Cartela física",card:0,code:"",nums:[],ok:true,out:false}]);
+  bingos.push({n:bingos.length+1,r:round,prize,who:ws.map(w=>w.who).join(" + "),note:"",list:[...drawn],status:"pend"});
+  conf={idx:bingos.length-1,ids,balls:drawn.length,winners:ws,nums:[],decided:null,tieAsk:false,tie:null,online:!!opt.online};
+  $("confNums").value="";
+  renderHist(); renderCards(); renderConf(); updDraw(); save();
+  showModal("🎉 Parabéns!",msg+(prize?`<br>Prêmio: <b>${prize}</b>`:"")+"<br><small>Sorteio pausado. Faça a conferência.</small>");
+  setTimeout(()=>$("conf").scrollIntoView({behavior:"smooth",block:"center"}),80);
+}
+// Canta bingo sozinho quando uma cartela digital completa o padrão escolhido
+function announce(){
+  if(mode!="completo"||conf||ended) return false;
+  const w=cards.filter(c=>!c.won&&wins(c));
+  if(!w.length) return false;
+  w.forEach(c=>c.won=true);
+  startConf(w.map(c=>c.id),`Cartela ${w.map(c=>"#"+c.id+" ("+c.who+")").join(", ")} fez BINGO!`);
+  return true;
+}
+function bingo(){
+  if(ended){ showModal("🏁 Rodada encerrada","Clique em Nova rodada para recomeçar."); return; }
+  if(conf){ $("conf").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(!drawn.length){ showModal("🤔 Ainda não","Nenhuma bola foi sorteada ainda."); return; }
+  if(announce()) return;
+  startConf([],"BINGO! Confira a cartela física.");
+}
+function winRow(w,i){
+  const chips=w.nums.map(n=>`<span class="ball ${drawn.includes(n)?"ok":"bad"}">${n}</span>`).join("");
+  const st=w.out?"✖ não confere":w.ok?"✅ conferido":"⏳ digite o código";
+  const inp=(!w.ok&&!w.out&&!conf.decided)?`<input class="codeIn" data-i="${i}" inputmode="numeric" placeholder="Código do ganhador" style="max-width:190px">`:"";
+  const btn=(!w.out&&!conf.decided)?`<button class="btn alt" data-a="out" data-i="${i}">Não confere</button>`:"";
+  return `<div class="ord" id="wr-${i}"><span><b>${w.who}</b> · ${st}</span><span class="balls">${chips}</span>${inp}${btn}</div>`;
+}
+function renderConf(){
+  const el=$("conf"); el.classList.toggle("hide",!conf);
+  if(!conf) return;
+  const dec=conf.decided, nw=conf.winners.length;
+  $("confWho").textContent=nw>1
+    ? `🤝 ${nw} ganhadores no mesmo número. Confira o código de cada um.`
+    : conf.online ? "Os números do padrão fechado já foram conferidos abaixo. Peça o código ao ganhador."
+    : conf.ids.length ? "Cartela digital já verificada pelo sistema. Se houver cartela física, digite os números dela abaixo."
+    : "Cartela física: digite os números dela para ver se todos já saíram.";
+  $("confWins").innerHTML=conf.winners.map(winRow).join("");
+  if(!$("confNums").value&&conf.nums.length) $("confNums").value=conf.nums.join(" ");
+  $("confRes").innerHTML=conf.nums.map(n=>`<div class="ball ${drawn.includes(n)?"ok":"bad"}" title="${drawn.includes(n)?"saiu":"não saiu"}">${n}</div>`).join("");
+  const falt=conf.nums.filter(n=>!drawn.includes(n));
+  $("confSum").textContent=!conf.nums.length?"":falt.length?`❌ Não saíram: ${falt.join(", ")}`:`✅ Todos os ${conf.nums.length} números já saíram`;
+  $("confStatus").textContent=dec=="ok"?"· ✅ confirmada":dec=="no"?"· ❌ não confirmado":"· ⏳ aguardando";
+  $("confOk").disabled=$("confNo").disabled=!!dec; $("confGo").disabled=!dec;
+  $("tieBox").classList.toggle("hide",!(conf.tieAsk&&!conf.tie&&!dec));
+  $("tieRes").textContent=conf.tie?conf.tie.text:"";
+  $("moreBox").classList.toggle("hide",!(dec=="ok"&&bingosLeft!==0));
+  $("confGo").textContent=(dec=="ok"&&bingosLeft===0)?"🏁 Encerrar rodada":"▶ Continuar bingo";
+}
+function conferir(){
+  if(!conf) return;
+  conf.nums=[...new Set(($("confNums").value.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=75))];
+  renderConf(); save();
+}
+function decide(v){
+  if(!conf||conf.decided) return;
+  conf.decided=v; const b=bingos[conf.idx]; b.status=v;
+  if(v=="ok"){
+    const rem=conf.winners.filter(w=>!w.out);
+    b.who=rem.map(w=>w.who).join(" + ");
+    if(conf.tie) b.note=conf.tie.text;
+    if(rem.length) b.winners=rem.map(w=>w.who);
+    if(bingosLeft!=null){ bingosLeft=Math.max(0,bingosLeft-1); if(bingosLeft>0) $("confMore").value=String(Math.min(10,bingosLeft)); }
+  }
+  renderHist(); renderConf(); save();
+}
+$("confBtn").onclick=conferir;
+$("confNums").onkeydown=e=>{if(e.key=="Enter") conferir()};
+// código digitado por cada ganhador: confere na hora, sem botão
+$("confWins").addEventListener("input",e=>{
+  if(!e.target.classList.contains("codeIn")||!conf) return;
+  const i=+e.target.dataset.i, w=conf.winners[i];
+  if(w&&e.target.value.trim()===w.code){ w.ok=true; $("wr-"+i).outerHTML=winRow(w,i); save(); }
+});
+$("confWins").onclick=e=>{
+  const b=e.target.closest("button"); if(!b||!conf||conf.decided) return;
+  const w=conf.winners[+b.dataset.i]; if(!w) return;
+  if(b.dataset.a=="out"){ w.out=true; $("wr-"+b.dataset.i).outerHTML=winRow(w,+b.dataset.i); save(); }
+};
+$("confOk").onclick=()=>{
+  if(!conf||conf.decided) return;
+  const pend=conf.winners.filter(w=>!w.ok&&!w.out);
+  if(pend.length){ showModal("Falta conferir","Digite o código de: "+pend.map(w=>w.who).join(", ")+". Se o código não bater, toque em “Não confere” nesse ganhador."); return; }
+  const rem=conf.winners.filter(w=>!w.out);
+  if(!rem.length){ decide("no"); return; }
+  if(rem.length>1&&!conf.tie){ conf.tieAsk=true; renderConf(); save(); $("tieBox").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  decide("ok");
+};
+$("tieSplit").onclick=()=>{
+  if(!conf||conf.tie||conf.decided) return;
+  const rem=conf.winners.filter(w=>!w.out), pz=bingos[conf.idx].prize;
+  conf.tie={mode:"split",text:`🤝 Prêmio dividido entre ${rem.length} ganhadores: ${splitPrize(pz,rem.length)}.`};
+  decide("ok");
+};
+// desempate: cada ganhador recebe um número diferente; o maior ganha
+$("tieHigh").onclick=()=>{
+  if(!conf||conf.tie||conf.decided||spinning) return;
+  const rem=conf.winners.filter(w=>!w.out), pool=Array.from({length:75},(_,i)=>i+1), vals=[];
+  rem.forEach(()=>{ const k=crypto.getRandomValues(new Uint32Array(1))[0]%pool.length; vals.push(pool.splice(k,1)[0]); });
+  const g=gen; spinning=true; $("tieHigh").disabled=$("tieSplit").disabled=true; $("globe").classList.add("spin");
+  $("tieRes").textContent="🎯 Sorteando o desempate…";
+  setTimeout(()=>{
+    if(g!==gen) return;
+    $("globe").classList.remove("spin"); spinning=false; $("tieHigh").disabled=$("tieSplit").disabled=false;
+    const res=rem.map((w,i)=>({who:w.who,v:vals[i]})), best=res.reduce((a,b)=>b.v>a.v?b:a);
+    conf.winners.forEach(w=>{ if(!w.out&&w.who!==best.who) w.out=true; });
+    conf.tie={mode:"high",res,winner:best.who,text:`🎯 Desempate: ${res.map(r=>r.who+" tirou "+r.v).join("; ")}. Vencedor: ${best.who}.`};
+    decide("ok");
+  },1600);
+};
+$("confNo").onclick=()=>decide("no");
+$("confGo").onclick=()=>{
+  if(!conf||!conf.decided) return;
+  if(conf.decided=="ok"){ if(bingosLeft===0){ ended=true; setAuto(0); } else bingosLeft=parseInt($("confMore").value)||1; }
+  conf=null; $("confNums").value="";
+  renderConf(); updDraw(); renderHist(); renderCards(); save(); processQueue(); announce();
+};
+$("bingoBtn").onclick=bingo;
+function renderHist(){
+  $("hist").innerHTML=bingos.length?bingos.map((b,i)=>{
+    const st=b.status=="ok"?"✅ Confirmado":b.status=="no"?"❌ Não confirmado":(conf&&conf.idx===i?"⏳ Em conferência":"");
+    return `<div class="hist"><h3>Rodada ${b.r||1} · Bingo ${b.n}${b.prize?" · "+b.prize:""}${st?" · "+st:""}</h3>
+    <p>${b.who?b.who+" · ":""}${b.list.length} números sorteados</p>${b.note?`<p style="color:var(--gold)">${b.note}</p>`:""}
+    <div class="balls">${b.list.map(n=>ballHTML(n,false)).join("")||"—"}</div></div>`}).join("")
+    :'<span class="empty">Quando alguém gritar bingo, a lista de números sorteados até ali aparece aqui.</span>';
+}
+function showModal(t,m,fn,label){
+  onOk=fn||null; $("mNo").classList.toggle("hide",!fn); $("mOk").textContent=label||"Continuar";
+  $("modal").querySelector("h2").textContent=t; $("mMsg").innerHTML=m; $("modal").classList.add("on");
+}
+$("mOk").onclick=()=>{$("modal").classList.remove("on"); const f=onOk; onOk=null; if(f) f();};
+$("mNo").onclick=()=>{$("modal").classList.remove("on"); onOk=null;};
+
+function renderAll(){
+  updDraw();
+  showCur(drawn[drawn.length-1]); renderBalls(); renderCards(); renderHist(); salesText(); renderConf();
+  $("prizeShow").textContent=$("prize").value.trim()||"—";
+  setPrem(); $("endMsg").classList.toggle("hide",!ended);
+}
+function setPrem(){ document.body.classList.toggle("prem",!!$("prize").value.trim()); }
+// Nova rodada: limpa bolas e cartelas, MANTÉM o histórico de bingos
+function newRound(){
+  gen++; setAuto(0); $("globe").classList.remove("spin");
+  if(drawn.length||cards.length) round++;
+  drawn=[]; cards=[]; sold=0; revenue=0; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; $("confNums").value="";
+  renderAll(); save();
+}
+$("newBtn").onclick=()=>{
+  if(drawn.length||cards.length) showModal("Nova rodada","As bolas e as cartelas atuais serão limpas. O histórico de bingos é mantido.",newRound,"Sim, nova rodada");
+  else newRound();
+};
+// Zerar sistema: apaga tudo, inclusive o histórico de bingos
+function zero(){
+  gen++; setAuto(0); $("globe").classList.remove("spin");
+  drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.pres={}; R.plog=[]; R.adj={}; R.adjSum={}; R.sid=newSid(); saveRoom(); renderOrders(); renderPres(); $("confNums").value="";
+  $("prize").value=""; $("win").selectedIndex=0;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  renderAll(); save();
+}
+$("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, vendas e todo o histórico de bingos. Não dá para desfazer.",zero,"Sim, zerar tudo");
+
+// ---------- sala online: este sistema é o globo único; os jogadores acompanham
+const RKEY="bingo_sala_v1";
+// ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
+const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const isMq=u=>/^wss?:\/\//i.test(u);
+function MqClient(url,onMsg,onState,will){
+  const enc=new TextEncoder(),dec=new TextDecoder();
+  let ws=null,ready=false,closed=false,buf=new Uint8Array(0),subs=[],pid=1,pingT=null,retryT=null;
+  const cid="bg"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+  const str=s=>{const b=enc.encode(s);return [b.length>>8,b.length&255,...b]};
+  const rl=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o};
+  const pkt=(h,body)=>new Uint8Array([h,...rl(body.length),...body]);
+  const sendSub=t=>{ws.send(pkt(0x82,[pid>>8,pid&255,...str(t),0])); pid=(pid%65000)+1;};
+  function retry(){ if(closed) return; clearTimeout(retryT); retryT=setTimeout(open,3000); }
+  function open(){
+    if(closed) return; ready=false; buf=new Uint8Array(0);
+    try{ ws=new WebSocket(url,"mqtt"); }catch(e){ retry(); return; }
+    ws.binaryType="arraybuffer";
+    ws.onopen=()=>{ // "testamento": o servidor publica isto sozinho se a conexão cair (aba fechada, sem sinal)
+      let wb=[]; if(will){ const w=enc.encode(JSON.stringify(will.payload)); wb=[...str(will.topic),w.length>>8,w.length&255,...w]; }
+      ws.send(pkt(0x10,[...str("MQTT"),4,will?0x26:2,0,60,...str(cid),...wb])); };
+    ws.onmessage=e=>feed(new Uint8Array(e.data));
+    ws.onclose=()=>{ ready=false; clearInterval(pingT); onState(false); retry(); };
+    ws.onerror=()=>{};
+  }
+  function feed(d){
+    const n=new Uint8Array(buf.length+d.length); n.set(buf); n.set(d,buf.length); buf=n;
+    while(buf.length>=2){
+      let i=1,len=0,mul=1,b;
+      do{ if(i>=buf.length) return; b=buf[i++]; len+=(b&127)*mul; mul*=128; }while(b&128);
+      if(buf.length<i+len) return;
+      const h=buf[0], body=buf.slice(i,i+len); buf=buf.slice(i+len);
+      const type=h>>4;
+      if(type==2){ ready=true; subs.forEach(sendSub); clearInterval(pingT); pingT=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},30000); onState(true); }
+      else if(type==3){ const tl=(body[0]<<8)|body[1], topic=dec.decode(body.slice(2,2+tl)); let off=2+tl; if((h>>1)&3) off+=2; onMsg(topic,dec.decode(body.slice(off))); }
+    }
+  }
+  open();
+  return {
+    sub(t){ subs.push(t); if(ready) sendSub(t); },
+    pub(t,obj,retain){ if(!ready) throw new Error("offline"); ws.send(pkt(0x30|(retain?1:0),[...str(t),...enc.encode(typeof obj=="string"?obj:JSON.stringify(obj))])); },
+    close(){ closed=true; clearTimeout(retryT); clearInterval(pingT); try{ws.close()}catch(e){} },
+    get ready(){return ready}
+  };
+}
+const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>"R$ "+v.toFixed(2).replace(".",",");
+function onOrder(m){
+  if(!R.on||m.sid!==R.sid||!m.oid||R.orders.some(o=>o.oid===m.oid)) return;
+  const qty=Math.max(1,Math.min(200,parseInt(m.qty)||1));
+  if(isBannedP(cleanId(m.cid),esc(String(m.name||"Jogador").slice(0,30)))) return;
+  R.orders.push({oid:String(m.oid).slice(0,16).replace(/[^a-z0-9]/gi,""),name:esc(String(m.name||"Jogador").slice(0,30)),qty,amount:+(qty*R.price).toFixed(2),status:"pend"});
+  saveRoom(); renderOrders();
+}
+function renderOrders(){
+  const pend=R.orders.filter(o=>o.status=="pend").length, got=R.orders.filter(o=>o.status=="paid").reduce((a,o)=>a+o.amount,0);
+  $("orders").innerHTML=R.orders.length?`<h3 style="margin:0 0 4px;font-family:'Baloo 2'">Pedidos de cartelas (PIX) · ${pend} aguardando · recebido ${money(got)}</h3>`+
+    R.orders.slice().reverse().map(o=>`<div class="ord"><span><b>${o.name}</b> · ${o.qty} cartela(s) · ${money(o.amount)}</span><span>${
+      o.status=="paid"?"✅ pago":o.status=="cancel"?"✖ cancelado":`<button class="btn" data-a="pay" data-oid="${o.oid}">Pagamento recebido</button> <button class="btn alt" data-a="cancel" data-oid="${o.oid}">Cancelar</button>`}</span></div>`).join(""):"";
+}
+$("orders").onclick=e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  const o=R.orders.find(x=>x.oid===b.dataset.oid); if(!o||o.status!="pend") return;
+  if(b.dataset.a=="pay"){ o.status="paid"; if(!R.paid.includes(o.oid)) R.paid.push(o.oid); } else o.status="cancel";
+  saveRoom(); renderOrders(); pub();
+};
+$("room").addEventListener("input",e=>{
+  if(!["rPrice","rPix","rPixName","rPixCity","rLink"].includes(e.target.id)) return;
+  R.link=$("rLink").value.trim();
+  R.price=Math.max(0,parseFloat($("rPrice").value)||0); R.pk=$("rPix").value.trim(); R.pn=$("rPixName").value.trim(); R.pc=$("rPixCity").value.trim();
+  saveRoom(); pub();
+});
+const rnd=(a,n)=>{const u=crypto.getRandomValues(new Uint32Array(n));return Array.from(u,x=>a[x%a.length]).join("")};
+const newSid=()=>rnd("abcdefghijklmnopqrstuvwxyz0123456789",8);
+const newCode=()=>rnd("ABCDEFGHJKLMNPQRSTUVWXYZ23456789",6);
+const topicUrl=()=>`${R.server}/bingo-${R.code.toLowerCase()}`;
+function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum}))}catch(e){}}
+function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
+function roomUI(msg){
+  $("rCode").value=R.code; $("rServer").value=R.server;
+  $("rOn").textContent=R.on?"Desligar sala":"Ligar sala"; $("rNew").disabled=R.on; $("rServer").disabled=R.on;
+  if(msg) $("rSt").textContent=msg;
+}
+function roomState(){
+  const b=bingos[bingos.length-1];
+  return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,
+          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100),
+          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||""}:null};
+}
+function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
+async function doPub(){
+  if(!R.on) return;
+  const s=roomState(), key=JSON.stringify(s); if(key===R.last) return;
+  R.ts=Math.max(Date.now(),R.ts+1); s.ts=R.ts;
+  try{
+    let r;
+    if(isMq(R.server)){ if(!R.mq||!R.mq.ready) throw new Error("offline"); R.mq.pub("bingo/"+R.code.toLowerCase()+"/s",s,true); r={ok:true}; }
+    else r=await fetch(topicUrl(),{method:"POST",body:JSON.stringify(s)});
+    if(r.ok){R.last=key; roomUI("🟢 Sala ligada · código "+R.code+". Os jogadores já podem entrar.");}
+    else{ roomUI(r.status==429?"⚠️ O servidor limitou as mensagens (muitos envios). Tentando de novo em instantes.":"⚠️ O servidor recusou o envio (erro "+r.status+"). Tentando de novo…"); R.tm=setTimeout(doPub,r.status==429?30000:8000); }
+  }catch(e){ roomUI("🟡 Sem conexão com o servidor. Tentando de novo…"); R.tm=setTimeout(doPub,5000); }
+}
+function closeNet(){ if(R.es){R.es.close();R.es=null;} if(R.mq){R.mq.close();R.mq=null;} }
+function listen(){
+  closeNet();
+  if(isMq(R.server)){
+    const base="bingo/"+R.code.toLowerCase();
+    R.mq=MqClient(R.server,(t,p)=>{
+      try{ const m=JSON.parse(p); if(t.startsWith(base+"/o/")) onOrder(m); else if(t.startsWith(base+"/b/")) onCall(m); else if(t.startsWith(base+"/p/")) onPresence(t.split("/").pop(),m); }catch(x){}
+    },ok=>{ if(!R.on) return; if(ok){ R.last=""; roomUI("🟢 Conectado ao servidor. Publicando a sala…"); pub(); } else roomUI("🟡 Sem conexão com o servidor. Tentando reconectar…"); });
+    R.mq.sub(base+"/o/#"); R.mq.sub(base+"/b/#"); R.mq.sub(base+"/p/#");
+    return;
+  }
+  R.es=new EventSource(topicUrl()+"/sse?since=all");
+  R.es.addEventListener("message",e=>{
+    try{const m=JSON.parse(JSON.parse(e.data).message); if(m&&m.t==="b") onCall(m); else if(m&&m.t==="o") onOrder(m);}catch(x){}
+  });
+}
+// ---------- presença: quem está na sala, cartelas de cada um, excluir e ajustar cartelas (só o apresentador vê)
+const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const lc=t=>String(t||"").toLowerCase();
+const cleanId=t=>String(t||"").replace(/[^a-z0-9]/gi,"").slice(0,24);
+const isBannedP=(cid,name)=>R.ban.some(b=>(cid&&b.c===cid)||(b.n&&lc(b.n)===lc(name)));
+function plogAdd(e){ R.plog.push(e); if(R.plog.length>200) R.plog=R.plog.slice(-200); }
+function onPresence(id,m){
+  id=cleanId(id); if(!id) return;
+  const on=m.on==1, name=esc(String(m.n||"Jogador").slice(0,30)), cid=cleanId(m.cid), rec=R.pres[id];
+  if(isBannedP(cid,name)){ if(rec){ delete R.pres[id]; saveRoom(); renderPres(); } return; }
+  if(!rec||rec.on!==on) plogAdd({t:on?(+m.ts||Date.now()):Date.now(),n:name,on});
+  R.pres[id]={n:name,on,cid:cid||(rec&&rec.cid)||"",c:m.c!=null?(parseInt(m.c)||0):(rec?rec.c:0)};
+  saveRoom(); renderPres();
+}
+const paidBy=n=>R.orders.filter(o=>o.status=="paid"&&o.name===n).reduce((a,o)=>a+o.qty,0);
+function renderPres(){
+  const ent=Object.entries(R.pres).filter(([,p])=>p.on).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR"));
+  $("presN").textContent=ent.length;
+  const tot=ent.reduce((a,[,p])=>a+(p.c||0),0);
+  $("presNames").innerHTML=!isMq(R.server)?'<span class="empty">A lista de jogadores funciona com o servidor padrão (wss://…).</span>':
+    ent.length?ent.map(([id,p])=>{
+      const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=R.price>0&&(p.c||0)>pd+gv?" ⚠️":"";
+      const btns=p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"";
+      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
+    }).join(""):'<span class="empty">Ninguém na sala ainda.</span>';
+  $("presTotal").textContent=ent.length?`Total de cartelas na sala: ${tot}`+(R.price>0?" · ⚠️ = mais cartelas do que pagou ou ganhou":""):"";
+  $("presLog").innerHTML=R.plog.length?R.plog.slice(-40).reverse().map(e=>`<div>${hhmm(e.t)} · <b>${e.n}</b> ${e.msg?e.msg:e.ban?"foi excluído 🚫":e.on?"entrou ✅":"saiu 🚪"}</div>`).join(""):"Nenhuma entrada ou saída ainda.";
+  $("banN").textContent=R.ban.length;
+  $("banList").innerHTML=R.ban.length?R.ban.map((b,i)=>`<div class="ord"><span>🚫 <b>${b.n}</b></span><button class="btn alt" data-a="unban" data-i="${i}">Readmitir</button></div>`).join(""):'<span class="empty">Ninguém excluído.</span>';
+}
+// excluir: some da lista, não consegue voltar a esta sala; suas mensagens passam a ser ignoradas
+function banPlayer(id){
+  const p=R.pres[id]; if(!p) return;
+  if(!R.ban.some(b=>(p.cid&&b.c===p.cid)||lc(b.n)===lc(p.n))) R.ban.push({c:p.cid||"",n:p.n});
+  Object.keys(R.pres).forEach(k=>{ const q=R.pres[k]; if((p.cid&&q.cid===p.cid)||lc(q.n)===lc(p.n)) delete R.pres[k]; });
+  plogAdd({t:Date.now(),n:p.n,ban:1});
+  R.orders.forEach(o=>{ if(o.status=="pend"&&lc(o.name)===lc(p.n)) o.status="cancel"; });
+  R.queue=R.queue.filter(m=>lc(m.name)!==lc(p.n));
+  if(conf&&!conf.decided){ conf.winners.forEach(w=>{ if(lc(w.who).startsWith("online: "+lc(p.n)+" ·")) w.out=true; }); renderConf(); }
+  saveRoom(); renderPres(); renderOrders(); pub(); save();
+}
+// adicionar (+) ou remover (-) cartelas de um jogador
+function adjustPlayer(id,d){
+  const p=R.pres[id];
+  if(!p||!p.cid||!R.mq||!R.mq.ready){ showModal("Sem conexão","Não consegui enviar agora. Tente de novo em instantes."); return; }
+  const list=(R.adj[p.cid]||[]).slice(-29); list.push({k:rnd("abcdefghijklmnopqrstuvwxyz0123456789",6),d,s:R.sid,ts:Date.now()});
+  try{ R.mq.pub("bingo/"+R.code.toLowerCase()+"/u/"+p.cid,{a:list},true); }
+  catch(e){ showModal("Sem conexão","Não consegui enviar agora. Tente de novo em instantes."); return; }
+  R.adj[p.cid]=list; R.adjSum[p.cid]=(R.adjSum[p.cid]||0)+d;
+  plogAdd({t:Date.now(),n:p.n,msg:(d>0?"recebeu +":"perdeu ")+Math.abs(d)+" cartela(s) do apresentador"});
+  saveRoom(); renderPres();
+}
+$("presBox").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, id=b.dataset.id, p=R.pres[id];
+  if(a=="unban"){ R.ban.splice(+b.dataset.i,1); saveRoom(); renderPres(); pub(); return; }
+  if(!p) return;
+  if(a=="ban") showModal("Excluir jogador?",`<b>${p.n}</b> será removido e não poderá voltar a esta sala. Para jogar de novo, só em uma nova sala.`,()=>banPlayer(id),"Sim, excluir");
+  if(a=="add"||a=="del") showModal(a=="add"?"Adicionar cartelas":"Remover cartelas",`Para <b>${p.n}</b> (tem ${p.c||0}).<br><input id="adjQty" type="number" min="1" max="200" value="1" style="margin-top:10px;text-align:center">`,
+    ()=>adjustPlayer(id,(a=="add"?1:-1)*Math.max(1,Math.min(200,parseInt($("adjQty").value)||1))),a=="add"?"Adicionar":"Remover");
+});
+$("presClear").onclick=()=>{ R.plog=[]; Object.keys(R.pres).forEach(k=>{ if(!R.pres[k].on) delete R.pres[k]; }); saveRoom(); renderPres(); };
+// um jogador cantou bingo: pausa e já confere os números do padrão
+function onCall(m){
+  if(!R.on||m.sid!==R.sid||m.round!==round) return;
+  m.name=esc(String(m.name||"Jogador").slice(0,30)); m.code=String(m.code||"").replace(/\D/g,"").slice(0,8); m.card=parseInt(m.card)||0; m.balls=parseInt(m.balls)||0;
+  if(isBannedP(cleanId(m.cid),m.name)) return;
+  const k=m.round+"|"+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k); saveRoom();
+  // bingo no mesmo número que já está em conferência: entra como mais um ganhador
+  if(conf&&!conf.decided&&m.balls>0&&conf.balls===m.balls){
+    if(conf.winners.some(w=>w.who===winnerFrom(m).who)) return;
+    conf.winners.push(winnerFrom(m)); conf.online=true;
+    $("confNote").textContent="➕ Mais um ganhador no mesmo número: "+m.name+" (cartela #"+m.card+").";
+    renderConf(); save(); return;
+  }
+  R.queue.push(m); processQueue();
+}
+function processQueue(){
+  if(conf||!R.queue.length) return false;
+  const m=R.queue.shift();
+  startConf([],`${m.name} cantou BINGO com a cartela #${m.card}!`,{winners:[winnerFrom(m)],online:true});
+  return true;
+}
+$("rOn").onclick=()=>{
+  if(R.on){ R.on=false; closeNet(); saveRoom(); roomUI("Sala desligada."); return; }
+  R.server=($("rServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
+  if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; saveRoom(); roomUI("🟡 Ligando a sala…"); listen(); pub();
+};
+// link do jogador: já abre a sala com o código preenchido
+function playerLink(){
+  const base=($("rLink").value.trim()||"").split("?")[0]; if(!base) return "";
+  let u=base+"?sala="+R.code; if(R.server!==DEFAULT_SRV) u+="&servidor="+encodeURIComponent(R.server); return u;
+}
+function needLink(){ const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
+$("rWa").onclick=()=>{ const l=needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
+$("rCopy").onclick=()=>{ const l=needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
+$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.adj={}; R.adjSum={}; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
+
+// início: recupera a última rodada salva
+load(); loadRoom(); applyMode(); renderAll(); roomUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); listen(); pub();}
+const a0=parseInt($("auto").value)||0; if(a0&&drawn.length<75) setAuto(a0);
+</script>
+</body>
+</html>
