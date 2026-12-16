@@ -108,6 +108,7 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
     <b>👥 Jogadores na sala agora: <span id="presN">0</span></b>
     <div id="presNames" style="margin-top:6px"></div>
     <div class="empty" id="presTotal" style="margin-top:4px"></div>
+    <div id="presPif" style="margin-top:6px;font-weight:700;color:var(--O)"></div>
     <details style="margin-top:6px"><summary class="empty">Excluídos (<span id="banN">0</span>)</summary>
       <div id="banList" style="margin-top:6px"></div>
     </details>
@@ -341,7 +342,7 @@ function splitPrize(p,n){
 }
 function winnerFrom(m){
   const nums=[...new Set((m.nums||[]).map(Number).filter(n=>n>=1&&n<=75))];
-  return {who:`Online: ${m.name} · cartela #${m.card}`,card:m.card,code:m.code||"",nums,ok:!m.code,out:false};
+  return {who:`Online: ${m.name} · cartela #${m.card}`,card:m.card,cid:cleanId(m.cid),nums,ok:true,out:false};
 }
 function startConf(ids,msg,opt){
   opt=opt||{};
@@ -372,18 +373,18 @@ function bingo(){
 }
 function winRow(w,i){
   const chips=w.nums.map(n=>`<span class="ball ${drawn.includes(n)?"ok":"bad"}">${n}</span>`).join("");
-  const st=w.out?"✖ não confere":w.ok?"✅ conferido":"⏳ digite o código";
-  const inp=(!w.ok&&!w.out&&!conf.decided)?`<input class="codeIn" data-i="${i}" inputmode="numeric" placeholder="Código do ganhador" style="max-width:190px">`:"";
+  const cp=w.cid&&cpfOfCid(w.cid)?` · CPF ${fmtCpf(cpfOfCid(w.cid))}`:"";
+  const st=w.out?"✖ não confere":"✅ conferido";
   const btn=(!w.out&&!conf.decided)?`<button class="btn alt" data-a="out" data-i="${i}">Não confere</button>`:"";
-  return `<div class="ord" id="wr-${i}"><span><b>${w.who}</b> · ${st}</span><span class="balls">${chips}</span>${inp}${btn}</div>`;
+  return `<div class="ord" id="wr-${i}"><span><b>${w.who}</b> · ${st}${cp}</span><span class="balls">${chips}</span>${btn}</div>`;
 }
 function renderConf(){
   const el=$("conf"); el.classList.toggle("hide",!conf);
   if(!conf) return;
   const dec=conf.decided, nw=conf.winners.length;
   $("confWho").textContent=nw>1
-    ? `🤝 ${nw} ganhadores no mesmo número. Confira o código de cada um.`
-    : conf.online ? "Os números do padrão fechado já foram conferidos abaixo. Peça o código ao ganhador."
+    ? `🤝 ${nw} ganhadores no mesmo número. Confira os ganhadores abaixo.`
+    : conf.online ? "Os números do padrão fechado já foram conferidos abaixo. Confirme ou rejeite o bingo."
     : conf.ids.length ? "Cartela digital já verificada pelo sistema. Se houver cartela física, digite os números dela abaixo."
     : "Cartela física: digite os números dela para ver se todos já saíram.";
   $("confWins").innerHTML=conf.winners.map(winRow).join("");
@@ -408,7 +409,7 @@ function decide(v){
   conf.decided=v; const b=bingos[conf.idx]; b.status=v;
   if(v=="ok"){
     const rem=conf.winners.filter(w=>!w.out);
-    b.who=rem.map(w=>w.who).join(" + ");
+    b.who=rem.map(w=>w.who).join(" + "); b.wc=rem.map(w=>w.cid).filter(Boolean);
     if(conf.tie) b.note=conf.tie.text;
     if(rem.length) b.winners=rem.map(w=>w.who);
     if(bingosLeft!=null){ bingosLeft=Math.max(0,bingosLeft-1); if(bingosLeft>0) $("confMore").value=String(Math.min(10,bingosLeft)); }
@@ -417,12 +418,6 @@ function decide(v){
 }
 $("confBtn").onclick=conferir;
 $("confNums").onkeydown=e=>{if(e.key=="Enter") conferir()};
-// código digitado por cada ganhador: confere na hora, sem botão
-$("confWins").addEventListener("input",e=>{
-  if(!e.target.classList.contains("codeIn")||!conf) return;
-  const i=+e.target.dataset.i, w=conf.winners[i];
-  if(w&&e.target.value.trim()===w.code){ w.ok=true; $("wr-"+i).outerHTML=winRow(w,i); save(); }
-});
 $("confWins").onclick=e=>{
   const b=e.target.closest("button"); if(!b||!conf||conf.decided) return;
   const w=conf.winners[+b.dataset.i]; if(!w) return;
@@ -431,7 +426,7 @@ $("confWins").onclick=e=>{
 $("confOk").onclick=()=>{
   if(!conf||conf.decided) return;
   const pend=conf.winners.filter(w=>!w.ok&&!w.out);
-  if(pend.length){ showModal("Falta conferir","Digite o código de: "+pend.map(w=>w.who).join(", ")+". Se o código não bater, toque em “Não confere” nesse ganhador."); return; }
+  if(pend.length){ showModal("Falta conferir","Confira: "+pend.map(w=>w.who).join(", ")); return; }
   const rem=conf.winners.filter(w=>!w.out);
   if(!rem.length){ decide("no"); return; }
   if(rem.length>1&&!conf.tie){ conf.tieAsk=true; renderConf(); save(); $("tieBox").scrollIntoView({behavior:"smooth",block:"center"}); return; }
@@ -555,11 +550,12 @@ function MqClient(url,onMsg,onState,will){
     get ready(){return ready}
   };
 }
-const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{}};
+const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{},kp:null,fp:""};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>"R$ "+v.toFixed(2).replace(".",",");
 function onOrder(m){
   if(!R.on||m.sid!==R.sid||!m.oid||R.orders.some(o=>o.oid===m.oid)) return;
+  if(needAdmit(m,onOrder)) return;
   const qty=Math.max(1,Math.min(200,parseInt(m.qty)||1));
   if(isBannedP(cleanId(m.cid),esc(String(m.name||"Jogador").slice(0,30)))) return;
   R.orders.push({oid:String(m.oid).slice(0,16).replace(/[^a-z0-9]/gi,""),name:esc(String(m.name||"Jogador").slice(0,30)),qty,amount:+(qty*R.price).toFixed(2),status:"pend"});
@@ -587,8 +583,8 @@ const rnd=(a,n)=>{const u=crypto.getRandomValues(new Uint32Array(n));return Arra
 const newSid=()=>rnd("abcdefghijklmnopqrstuvwxyz0123456789",8);
 const newCode=()=>rnd("ABCDEFGHJKLMNPQRSTUVWXYZ23456789",6);
 const topicUrl=()=>`${R.server}/bingo-${R.code.toLowerCase()}`;
-function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum}))}catch(e){}}
-function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
+function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum,kp:R.kp,fp:R.fp}))}catch(e){}}
+function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};R.kp=d.kp||null;R.fp=d.fp||"";}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
 function roomUI(msg){
   $("rCode").value=R.code; $("rServer").value=R.server;
   $("rOn").textContent=R.on?"Desligar sala":"Ligar sala"; $("rNew").disabled=R.on; $("rServer").disabled=R.on;
@@ -597,8 +593,8 @@ function roomUI(msg){
 function roomState(){
   const b=bingos[bingos.length-1];
   return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,
-          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100),
-          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||""}:null};
+          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,
+          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||"",wc:b.wc||[],r:b.r||1}:null};
 }
 function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
 async function doPub(){
@@ -633,14 +629,49 @@ function listen(){
 const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 const lc=t=>String(t||"").toLowerCase();
 const cleanId=t=>String(t||"").replace(/[^a-z0-9]/gi,"").slice(0,24);
-const isBannedP=(cid,name)=>R.ban.some(b=>(cid&&b.c===cid)||(b.n&&lc(b.n)===lc(name)));
+// CPF: chega criptografado (só este aparelho abre) e nunca é publicado para os jogadores
+const cpfOk=t=>{ t=String(t).replace(/\D/g,""); if(t.length!==11||/^(\d)\1{10}$/.test(t)) return false;
+  for(let k=9;k<11;k++){ let d=0; for(let i=0;i<k;i++) d+=t[i]*(k+1-i); d=(d*10)%11%10; if(+t[k]!==d) return false; } return true; };
+const fmtCpf=d=>String(d).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4");
+const fpOf=async j=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(j.n))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join("");
+async function ensureKey(){
+  if(R.kp&&R.fp) return;
+  const kp=await crypto.subtle.generateKey({name:"RSA-OAEP",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["encrypt","decrypt"]);
+  R.kp={pub:await crypto.subtle.exportKey("jwk",kp.publicKey),priv:await crypto.subtle.exportKey("jwk",kp.privateKey)};
+  R.fp=await fpOf(R.kp.pub); privKey=null; saveRoom(); pub();
+}
+let privKey=null;
+async function decCpf(x){
+  try{
+    if(!R.kp) return "";
+    privKey=privKey||await crypto.subtle.importKey("jwk",R.kp.priv,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]);
+    const pt=await crypto.subtle.decrypt({name:"RSA-OAEP"},privKey,Uint8Array.from(atob(String(x)),c=>c.charCodeAt(0)));
+    const d=new TextDecoder().decode(pt).replace(/\D/g,""); return cpfOk(d)?d:"";
+  }catch(e){ return ""; }
+}
+const cpfOfCid=cid=>{ if(!cid) return ""; for(const k in R.pres){ const p=R.pres[k]; if(p.cid===cid&&p.cpf) return p.cpf; } return ""; };
+// só quem informou nome e CPF participa; mensagens de quem ainda não tem CPF esperam um instante e depois são ignoradas
+function needAdmit(m,fn){ if(cpfOfCid(cleanId(m.cid))) return false; if(!m._r){ m._r=1; setTimeout(()=>fn(m),1500); } return true; }
+const isBannedP=(cid,name)=>R.ban.some(b=>(cid&&b.c===cid)||(b.n&&lc(b.n)===lc(name))||(b.f&&b.f===cpfOfCid(cid)));
 function plogAdd(e){ R.plog.push(e); if(R.plog.length>200) R.plog=R.plog.slice(-200); }
-function onPresence(id,m){
+async function onPresence(id,m){
   id=cleanId(id); if(!id) return;
-  const on=m.on==1, name=esc(String(m.n||"Jogador").slice(0,30)), cid=cleanId(m.cid), rec=R.pres[id];
-  if(isBannedP(cid,name)){ if(rec){ delete R.pres[id]; saveRoom(); renderPres(); } return; }
-  if(!rec||rec.on!==on) plogAdd({t:on?(+m.ts||Date.now()):Date.now(),n:name,on});
-  R.pres[id]={n:name,on,cid:cid||(rec&&rec.cid)||"",c:m.c!=null?(parseInt(m.c)||0):(rec?rec.c:0)};
+  const on=m.on==1, name=esc(String(m.n||"Jogador").slice(0,30)), cid=cleanId(m.cid), mts=+m.ts||Date.now();
+  if(isBannedP(cid,name)){ if(R.pres[id]){ delete R.pres[id]; saveRoom(); renderPres(); } return; }
+  const cpfNew=m.x?await decCpf(m.x):"";
+  const rec=R.pres[id];
+  const cpf=cpfNew||(rec&&rec.cpf)||"";
+  // mesmo CPF de alguém excluído: bloqueia também este aparelho
+  if(cpf&&R.ban.some(b=>b.f===cpf)){
+    if(cid&&!R.ban.some(b=>b.c===cid)){ R.ban.push({c:cid,n:name,f:cpf}); saveRoom(); pub(); }
+    if(R.pres[id]){ delete R.pres[id]; saveRoom(); renderPres(); } return;
+  }
+  if(rec&&mts<(rec.ts||0)){ if(cpf&&!rec.cpf){ rec.cpf=cpf; saveRoom(); renderPres(); } return; } // mensagem mais antiga
+  if(!rec||rec.on!==on) plogAdd({t:on?mts:Date.now(),n:name,on});
+  const keep=!on&&rec; // aviso de saída não traz dados novos
+  R.pres[id]={n:name,on,ts:mts,cid:cid||(rec&&rec.cid)||"",cpf,
+    c:keep?rec.c:(m.c!=null?(parseInt(m.c)||0):(rec?rec.c:0)),
+    pf:keep?rec.pf:(m.pf!=null?(parseInt(m.pf)||0):(rec?rec.pf||0:0))};
   saveRoom(); renderPres();
 }
 const paidBy=n=>R.orders.filter(o=>o.status=="paid"&&o.name===n).reduce((a,o)=>a+o.qty,0);
@@ -648,13 +679,17 @@ function renderPres(){
   const ent=Object.entries(R.pres).filter(([,p])=>p.on).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR"));
   $("presN").textContent=ent.length;
   const tot=ent.reduce((a,[,p])=>a+(p.c||0),0);
+  const cnt={}; ent.forEach(([,p])=>{ if(p.cpf) cnt[p.cpf]=(cnt[p.cpf]||0)+1; });
   $("presNames").innerHTML=!isMq(R.server)?'<span class="empty">A lista de jogadores funciona com o servidor padrão (wss://…).</span>':
     ent.length?ent.map(([id,p])=>{
       const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=R.price>0&&(p.c||0)>pd+gv?" ⚠️":"";
+      const cp=p.cpf?` · CPF ${fmtCpf(p.cpf)}${cnt[p.cpf]>1?" ⚠️ repetido":""}`:" · ⚠️ sem CPF";
       const btns=p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"";
-      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
+      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${p.pf?` · 🔥 ${p.pf} pifada(s)`:""}${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}<br><small class="empty">${cp.slice(3)}</small></span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
     }).join(""):'<span class="empty">Ninguém na sala ainda.</span>';
   $("presTotal").textContent=ent.length?`Total de cartelas na sala: ${tot}`+(R.price>0?" · ⚠️ = mais cartelas do que pagou ou ganhou":""):"";
+  const pf=ent.filter(([,p])=>p.pf>0);
+  $("presPif").innerHTML=!ent.length?"":pf.length?`🔥 Pifados agora (falta 1 número): ${pf.length} jogador(es) · ${pf.reduce((a,[,p])=>a+p.pf,0)} cartela(s)<br><small>${pf.map(([,p])=>p.n+" ("+p.pf+")").join(" · ")}</small>`:'<span class="empty" style="font-weight:400">🔥 Ninguém pifado agora.</span>';
   $("presLog").innerHTML=R.plog.length?R.plog.slice(-40).reverse().map(e=>`<div>${hhmm(e.t)} · <b>${e.n}</b> ${e.msg?e.msg:e.ban?"foi excluído 🚫":e.on?"entrou ✅":"saiu 🚪"}</div>`).join(""):"Nenhuma entrada ou saída ainda.";
   $("banN").textContent=R.ban.length;
   $("banList").innerHTML=R.ban.length?R.ban.map((b,i)=>`<div class="ord"><span>🚫 <b>${b.n}</b></span><button class="btn alt" data-a="unban" data-i="${i}">Readmitir</button></div>`).join(""):'<span class="empty">Ninguém excluído.</span>';
@@ -662,7 +697,7 @@ function renderPres(){
 // excluir: some da lista, não consegue voltar a esta sala; suas mensagens passam a ser ignoradas
 function banPlayer(id){
   const p=R.pres[id]; if(!p) return;
-  if(!R.ban.some(b=>(p.cid&&b.c===p.cid)||lc(b.n)===lc(p.n))) R.ban.push({c:p.cid||"",n:p.n});
+  if(!R.ban.some(b=>(p.cid&&b.c===p.cid)||lc(b.n)===lc(p.n))) R.ban.push({c:p.cid||"",n:p.n,f:p.cpf||""});
   Object.keys(R.pres).forEach(k=>{ const q=R.pres[k]; if((p.cid&&q.cid===p.cid)||lc(q.n)===lc(p.n)) delete R.pres[k]; });
   plogAdd({t:Date.now(),n:p.n,ban:1});
   R.orders.forEach(o=>{ if(o.status=="pend"&&lc(o.name)===lc(p.n)) o.status="cancel"; });
@@ -693,7 +728,8 @@ $("presClear").onclick=()=>{ R.plog=[]; Object.keys(R.pres).forEach(k=>{ if(!R.p
 // um jogador cantou bingo: pausa e já confere os números do padrão
 function onCall(m){
   if(!R.on||m.sid!==R.sid||m.round!==round) return;
-  m.name=esc(String(m.name||"Jogador").slice(0,30)); m.code=String(m.code||"").replace(/\D/g,"").slice(0,8); m.card=parseInt(m.card)||0; m.balls=parseInt(m.balls)||0;
+  if(needAdmit(m,onCall)) return;
+  m.name=esc(String(m.name||"Jogador").slice(0,30)); m.card=parseInt(m.card)||0; m.balls=parseInt(m.balls)||0;
   if(isBannedP(cleanId(m.cid),m.name)) return;
   const k=m.round+"|"+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k); saveRoom();
   // bingo no mesmo número que já está em conferência: entra como mais um ganhador
@@ -711,23 +747,25 @@ function processQueue(){
   startConf([],`${m.name} cantou BINGO com a cartela #${m.card}!`,{winners:[winnerFrom(m)],online:true});
   return true;
 }
-$("rOn").onclick=()=>{
+$("rOn").onclick=async()=>{
   if(R.on){ R.on=false; closeNet(); saveRoom(); roomUI("Sala desligada."); return; }
   R.server=($("rServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
-  if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; saveRoom(); roomUI("🟡 Ligando a sala…"); listen(); pub();
+  roomUI("🟡 Ligando a sala…");
+  await ensureKey();
+  if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; saveRoom(); listen(); pub();
 };
 // link do jogador: já abre a sala com o código preenchido
 function playerLink(){
   const base=($("rLink").value.trim()||"").split("?")[0]; if(!base) return "";
-  let u=base+"?sala="+R.code; if(R.server!==DEFAULT_SRV) u+="&servidor="+encodeURIComponent(R.server); return u;
+  let u=base+"?sala="+R.code; if(R.fp) u+="&k="+R.fp; if(R.server!==DEFAULT_SRV) u+="&servidor="+encodeURIComponent(R.server); return u;
 }
-function needLink(){ const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
-$("rWa").onclick=()=>{ const l=needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
-$("rCopy").onclick=()=>{ const l=needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
-$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.adj={}; R.adjSum={}; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
+async function needLink(){ await ensureKey(); const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
+$("rWa").onclick=async()=>{ const l=await needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
+$("rCopy").onclick=async()=>{ const l=await needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
+$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.adj={}; R.adjSum={}; R.kp=null; R.fp=""; privKey=null; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
 
 // início: recupera a última rodada salva
-load(); loadRoom(); applyMode(); renderAll(); roomUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); listen(); pub();}
+load(); loadRoom(); applyMode(); renderAll(); roomUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); ensureKey().then(()=>{ listen(); pub(); });}
 const a0=parseInt($("auto").value)||0; if(a0&&drawn.length<75) setAuto(a0);
 </script>
 </body>
