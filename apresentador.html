@@ -70,6 +70,8 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
 .confbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .ball.ok{background:var(--G)}
 .ball.bad{background:var(--I);color:#fff}
+#sndBox{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;z-index:30}
+#sndBox button{width:48px;height:48px;border-radius:50%;border:0;background:#3b3680;color:#fff;font-size:1.3rem;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 </style>
 </head>
@@ -200,6 +202,8 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
 </section>
 </main>
 
+<div id="sndBox"><button id="sndB" title="Ligar ou desligar os sons">🔊</button><button id="sndV" title="Ligar ou desligar a voz que fala os números">🗣️</button></div>
+
 <div class="modal" id="modal"><div>
   <h2>🎉 Parabéns!</h2>
   <p id="mMsg" style="font-size:1.1rem"></p>
@@ -313,12 +317,12 @@ function updDraw(){ $("drawBtn").disabled=drawn.length>=75||!!conf||ended||spinn
 function draw(){
   if(spinning||conf||ended||drawn.length>=75||$("modal").classList.contains("on")) return;
   const g=gen;
-  spinning=true; $("drawBtn").disabled=true; $("globe").classList.add("spin");
+  spinning=true; $("drawBtn").disabled=true; $("globe").classList.add("spin"); sndSpin(1.5);
   setTimeout(()=>{
     if(g!==gen) return; // rodada foi reiniciada durante o giro
     let n; do{n=1+Math.floor(Math.random()*75)}while(drawn.includes(n));
     drawn.push(n); $("globe").classList.remove("spin");
-    showCur(n,true); renderBalls(); renderCards(); save(); announce();
+    showCur(n,true); sndDrop(); setTimeout(()=>sayBall(n),350); renderBalls(); renderCards(); save(); announce();
     spinning=false; updDraw();
     if(drawn.length>=75) setAuto(0);
   },1500);
@@ -443,13 +447,14 @@ $("tieHigh").onclick=()=>{
   if(!conf||conf.tie||conf.decided||spinning) return;
   const rem=conf.winners.filter(w=>!w.out), pool=Array.from({length:75},(_,i)=>i+1), vals=[];
   rem.forEach(()=>{ const k=crypto.getRandomValues(new Uint32Array(1))[0]%pool.length; vals.push(pool.splice(k,1)[0]); });
-  const g=gen; spinning=true; $("tieHigh").disabled=$("tieSplit").disabled=true; $("globe").classList.add("spin");
+  const g=gen; spinning=true; $("tieHigh").disabled=$("tieSplit").disabled=true; $("globe").classList.add("spin"); sndSpin(1.6);
   $("tieRes").textContent="🎯 Sorteando o desempate…";
   setTimeout(()=>{
     if(g!==gen) return;
     $("globe").classList.remove("spin"); spinning=false; $("tieHigh").disabled=$("tieSplit").disabled=false;
     const res=rem.map((w,i)=>({who:w.who,v:vals[i]})), best=res.reduce((a,b)=>b.v>a.v?b:a);
     conf.winners.forEach(w=>{ if(!w.out&&w.who!==best.who) w.out=true; });
+    sndDrop();
     conf.tie={mode:"high",res,winner:best.who,text:`🎯 Desempate: ${res.map(r=>r.who+" tirou "+r.v).join("; ")}. Vencedor: ${best.who}.`};
     decide("ok");
   },1600);
@@ -498,7 +503,7 @@ $("newBtn").onclick=()=>{
 // Zerar sistema: apaga tudo, inclusive o histórico de bingos
 function zero(){
   gen++; setAuto(0); $("globe").classList.remove("spin");
-  drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.pres={}; R.plog=[]; R.adj={}; R.adjSum={}; R.sid=newSid(); saveRoom(); renderOrders(); renderPres(); $("confNums").value="";
+  drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.pres={}; R.plog=[]; R.rej=[]; R.adj={}; R.adjSum={}; R.sid=newSid(); saveRoom(); renderOrders(); renderPres(); $("confNums").value="";
   $("prize").value=""; $("win").selectedIndex=0;
   try{localStorage.removeItem(KEY)}catch(e){}
   renderAll(); save();
@@ -507,6 +512,43 @@ $("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, 
 
 // ---------- sala online: este sistema é o globo único; os jogadores acompanham
 const RKEY="bingo_sala_v1";
+// ---------- sons (gerados no próprio aparelho, sem arquivos) e voz
+const SND={on:true,voice:true,ctx:null};
+try{ const d=JSON.parse(localStorage.getItem("bingo_snd")||"{}"); if(typeof d.on=="boolean") SND.on=d.on; if(typeof d.voice=="boolean") SND.voice=d.voice; }catch(e){}
+function sndSave(){ try{localStorage.setItem("bingo_snd",JSON.stringify({on:SND.on,voice:SND.voice}))}catch(e){} }
+function ac(){ if(!SND.ctx){ try{ SND.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } try{ if(SND.ctx&&SND.ctx.state==="suspended") SND.ctx.resume(); }catch(e){} return SND.ctx; }
+function tone(f,t,d,type,v,f2){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const o=c.createOscillator(), g=c.createGain(), t0=c.currentTime+t;
+    o.type=type||"sine"; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+d);
+    g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(v||.2,t0+.015); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0+d+.05);
+  }catch(e){}
+}
+function noise(t,d,v,freq,type){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const n=Math.max(1,Math.floor(c.sampleRate*d)), buf=c.createBuffer(1,n,c.sampleRate), a=buf.getChannelData(0);
+    for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*(1-i/n);
+    const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(), t0=c.currentTime+t;
+    s.buffer=buf; f.type=type||"lowpass"; f.frequency.value=freq||1200; g.gain.setValueAtTime(v||.2,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0);
+  }catch(e){}
+}
+function sndSpin(d){ d=d||1.5; for(let i=0;i<Math.floor(d*16);i++) tone(900+Math.random()*1600,Math.random()*d,.035,"square",.045); noise(0,d,.05,500,"bandpass"); } // globo girando: bolinhas batendo
+function sndDrop(){ tone(900,0,.28,"sine",.22,180); tone(320,.42,.09,"sine",.16,240); tone(240,.6,.07,"sine",.1,200); noise(0,.05,.08,3000,"highpass"); } // bola caindo e quicando
+function sndPend(){ tone(660,0,.14,"triangle",.2); tone(880,.14,.14,"triangle",.2); tone(1100,.28,.3,"triangle",.2); } // completou: aguarde a conferência
+function sndPifado(){ [600,800,1000].forEach((f,i)=>tone(f,i*.13,.12,"square",.12)); tone(1200,.45,.25,"square",.1); }
+function sndWin(){ [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.16,.22,"triangle",.22)); [523,659,784,1047].forEach(f=>tone(f,1.2,1.2,"sawtooth",.07)); }
+function sndBoom(){ noise(0,.5,.22,400,"lowpass"); tone(120,0,.35,"sine",.25,40); for(let i=0;i<6;i++) tone(1500+Math.random()*2500,.15+Math.random()*.4,.05,"square",.04); }
+function say(text){ if(!SND.on||!SND.voice||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="pt-BR"; u.rate=.95; speechSynthesis.speak(u); }catch(e){} }
+function sayBall(n){ say(letter(n)+". "+n+"."); }
+function sndUI(){ $("sndB").textContent=SND.on?"🔊":"🔇"; $("sndB").style.opacity=SND.on?1:.6; $("sndV").style.opacity=SND.on&&SND.voice?1:.4; }
+$("sndB").onclick=()=>{ SND.on=!SND.on; sndSave(); sndUI(); if(SND.on){ ac(); tone(880,0,.12,"sine",.18); } else { try{speechSynthesis.cancel()}catch(e){} } };
+$("sndV").onclick=()=>{ SND.voice=!SND.voice; sndSave(); sndUI(); if(SND.voice&&SND.on){ ac(); say("Voz ligada"); } else { try{speechSynthesis.cancel()}catch(e){} } };
+document.addEventListener("pointerdown",()=>ac(),{once:true}); sndUI();
+
 // ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
 const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
 const isMq=u=>/^wss?:\/\//i.test(u);
@@ -550,7 +592,7 @@ function MqClient(url,onMsg,onState,will){
     get ready(){return ready}
   };
 }
-const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{},kp:null,fp:""};
+const R={on:false,server:DEFAULT_SRV,mq:null,code:"",sid:"",ts:0,last:"",es:null,tm:null,queue:[],seen:new Set(),orders:[],paid:[],price:0,pk:"",pn:"",pc:"",link:"",pres:{},plog:[],ban:[],adj:{},adjSum:{},kp:null,fp:"",rej:[]};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=v=>"R$ "+v.toFixed(2).replace(".",",");
 function onOrder(m){
@@ -583,8 +625,8 @@ const rnd=(a,n)=>{const u=crypto.getRandomValues(new Uint32Array(n));return Arra
 const newSid=()=>rnd("abcdefghijklmnopqrstuvwxyz0123456789",8);
 const newCode=()=>rnd("ABCDEFGHJKLMNPQRSTUVWXYZ23456789",6);
 const topicUrl=()=>`${R.server}/bingo-${R.code.toLowerCase()}`;
-function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum,kp:R.kp,fp:R.fp}))}catch(e){}}
-function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};R.kp=d.kp||null;R.fp=d.fp||"";}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
+function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum,kp:R.kp,fp:R.fp,rej:R.rej}))}catch(e){}}
+function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};R.kp=d.kp||null;R.fp=d.fp||"";R.rej=d.rej||[];}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
 function roomUI(msg){
   $("rCode").value=R.code; $("rServer").value=R.server;
   $("rOn").textContent=R.on?"Desligar sala":"Ligar sala"; $("rNew").disabled=R.on; $("rServer").disabled=R.on;
@@ -593,7 +635,7 @@ function roomUI(msg){
 function roomState(){
   const b=bingos[bingos.length-1];
   return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,
-          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,
+          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,rej:R.rej.slice(-60),
           bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||"",wc:b.wc||[],r:b.r||1}:null};
 }
 function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
@@ -651,11 +693,20 @@ async function decCpf(x){
 }
 const cpfOfCid=cid=>{ if(!cid) return ""; for(const k in R.pres){ const p=R.pres[k]; if(p.cid===cid&&p.cpf) return p.cpf; } return ""; };
 // só quem informou nome e CPF participa; mensagens de quem ainda não tem CPF esperam um instante e depois são ignoradas
-function needAdmit(m,fn){ if(cpfOfCid(cleanId(m.cid))) return false; if(!m._r){ m._r=1; setTimeout(()=>fn(m),1500); } return true; }
+function needAdmit(m,fn){
+  if(cpfOfCid(cleanId(m.cid))) return false;
+  if(!m._r){ m._r=1; setTimeout(()=>fn(m),1500); return true; }
+  const n=esc(String(m.name||"Jogador").slice(0,30)), what=m.t==="b"?"um BINGO":"um pedido de cartelas";
+  $("rSt").textContent=`⚠️ ${n} enviou ${what}, mas o CPF dele não chegou. Peça para ele recarregar a página do jogador.`;
+  if(m.t==="b") showModal("⚠️ Bingo não registrado",`<b>${n}</b> cantou bingo, mas ainda não tem CPF registrado. Peça para ele recarregar a página e conferir o CPF; depois o sistema registra o bingo de novo.`);
+  return true;
+}
 const isBannedP=(cid,name)=>R.ban.some(b=>(cid&&b.c===cid)||(b.n&&lc(b.n)===lc(name))||(b.f&&b.f===cpfOfCid(cid)));
 function plogAdd(e){ R.plog.push(e); if(R.plog.length>200) R.plog=R.plog.slice(-200); }
-async function onPresence(id,m){
-  id=cleanId(id); if(!id) return;
+const nk=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase(); // "João" e "joao" contam como o mesmo nome
+const pq={};
+function onPresence(id,m){ id=cleanId(id); if(!id) return; pq[id]=(pq[id]||Promise.resolve()).then(()=>presOne(id,m)).catch(()=>{}); }
+async function presOne(id,m){
   const on=m.on==1, name=esc(String(m.n||"Jogador").slice(0,30)), cid=cleanId(m.cid), mts=+m.ts||Date.now();
   if(isBannedP(cid,name)){ if(R.pres[id]){ delete R.pres[id]; saveRoom(); renderPres(); } return; }
   const cpfNew=m.x?await decCpf(m.x):"";
@@ -666,7 +717,13 @@ async function onPresence(id,m){
     if(cid&&!R.ban.some(b=>b.c===cid)){ R.ban.push({c:cid,n:name,f:cpf}); saveRoom(); pub(); }
     if(R.pres[id]){ delete R.pres[id]; saveRoom(); renderPres(); } return;
   }
-  if(rec&&mts<(rec.ts||0)){ if(cpf&&!rec.cpf){ rec.cpf=cpf; saveRoom(); renderPres(); } return; } // mensagem mais antiga
+  // nome já usado por outro aparelho: não entra na lista e o jogador é avisado para acrescentar um sobrenome
+  const kn=nk(name), clash=Object.entries(R.pres).some(([k,q])=>k!==id&&q.cid!==cid&&nk(q.n)===kn);
+  if(clash){
+    if(on&&cid&&!R.rej.some(r=>r.c===cid&&r.k===kn)){ R.rej=R.rej.filter(r=>r.c!==cid); R.rej.push({c:cid,k:kn}); saveRoom(); pub(); }
+    if(R.pres[id]){ delete R.pres[id]; saveRoom(); renderPres(); } return;
+  }
+  if(cid&&R.rej.some(r=>r.c===cid)){ R.rej=R.rej.filter(r=>r.c!==cid); saveRoom(); pub(); } // trocou de nome
   if(!rec||rec.on!==on) plogAdd({t:on?mts:Date.now(),n:name,on});
   const keep=!on&&rec; // aviso de saída não traz dados novos
   R.pres[id]={n:name,on,ts:mts,cid:cid||(rec&&rec.cid)||"",cpf,
@@ -683,9 +740,9 @@ function renderPres(){
   $("presNames").innerHTML=!isMq(R.server)?'<span class="empty">A lista de jogadores funciona com o servidor padrão (wss://…).</span>':
     ent.length?ent.map(([id,p])=>{
       const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=R.price>0&&(p.c||0)>pd+gv?" ⚠️":"";
-      const cp=p.cpf?` · CPF ${fmtCpf(p.cpf)}${cnt[p.cpf]>1?" ⚠️ repetido":""}`:" · ⚠️ sem CPF";
-      const btns=p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"";
-      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${p.pf?` · 🔥 ${p.pf} pifada(s)`:""}${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}<br><small class="empty">${cp.slice(3)}</small></span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
+      const cp=!p.cpf?" · ⚠️ sem CPF":cnt[p.cpf]>1?" · ⚠️ CPF repetido":"";
+      const btns=`<button class="btn alt" data-a="info" data-id="${id}">📋 Dados</button> `+(p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"");
+      return `<div class="ord"><span><b>${p.n}</b> · ${p.c||0} cartela(s)${p.pf?` · 🔥 ${p.pf} pifada(s)`:""}${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}${cp}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
     }).join(""):'<span class="empty">Ninguém na sala ainda.</span>';
   $("presTotal").textContent=ent.length?`Total de cartelas na sala: ${tot}`+(R.price>0?" · ⚠️ = mais cartelas do que pagou ou ganhou":""):"";
   const pf=ent.filter(([,p])=>p.pf>0);
@@ -716,10 +773,24 @@ function adjustPlayer(id,d){
   plogAdd({t:Date.now(),n:p.n,msg:(d>0?"recebeu +":"perdeu ")+Math.abs(d)+" cartela(s) do apresentador"});
   saveRoom(); renderPres();
 }
+// dados do jogador (aqui, e só aqui, aparece o CPF)
+function showPlayerData(id){
+  const p=R.pres[id]; if(!p) return;
+  const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, j=R.plog.find(e=>e.n===p.n&&e.on);
+  const cpf=p.cpf?`<span style="font-family:monospace;font-size:1.2rem;color:var(--gold)">${fmtCpf(p.cpf)}</span>`:"⚠️ não recebido";
+  const dup=p.cpf&&Object.values(R.pres).filter(q=>q.cpf===p.cpf).length>1?'<br><span style="color:var(--O)">⚠️ Este CPF aparece em mais de um jogador.</span>':"";
+  showModal("📋 Dados do jogador",`<div style="text-align:left;line-height:1.75">
+    <b>Nome:</b> ${p.n}<br><b>CPF:</b> ${cpf}${dup}<br>
+    <b>Situação:</b> ${p.on?"na sala agora":"fora da sala"}${j?" · entrou às "+hhmm(j.t):""}<br>
+    <b>Cartelas:</b> ${p.c||0}${pd?" · pagas "+pd:""}${gv?" · dadas "+(gv>0?"+":"")+gv:""}<br>
+    <b>Pifadas agora:</b> ${p.pf||0}</div>
+    ${p.cpf?`<button class="btn alt" style="margin-top:12px" onclick="try{navigator.clipboard.writeText('${p.cpf}');this.textContent='Copiado ✔'}catch(e){}">Copiar CPF</button>`:'<p class="empty" style="margin-top:10px">Peça para o jogador recarregar a página. Se continuar sem CPF, o link dele pode ser antigo ou de outra sala.</p>'}`);
+}
 $("presBox").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, id=b.dataset.id, p=R.pres[id];
   if(a=="unban"){ R.ban.splice(+b.dataset.i,1); saveRoom(); renderPres(); pub(); return; }
   if(!p) return;
+  if(a=="info"){ showPlayerData(id); return; }
   if(a=="ban") showModal("Excluir jogador?",`<b>${p.n}</b> será removido e não poderá voltar a esta sala. Para jogar de novo, só em uma nova sala.`,()=>banPlayer(id),"Sim, excluir");
   if(a=="add"||a=="del") showModal(a=="add"?"Adicionar cartelas":"Remover cartelas",`Para <b>${p.n}</b> (tem ${p.c||0}).<br><input id="adjQty" type="number" min="1" max="200" value="1" style="margin-top:10px;text-align:center">`,
     ()=>adjustPlayer(id,(a=="add"?1:-1)*Math.max(1,Math.min(200,parseInt($("adjQty").value)||1))),a=="add"?"Adicionar":"Remover");
@@ -762,7 +833,7 @@ function playerLink(){
 async function needLink(){ await ensureKey(); const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
 $("rWa").onclick=async()=>{ const l=await needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
 $("rCopy").onclick=async()=>{ const l=await needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
-$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.adj={}; R.adjSum={}; R.kp=null; R.fp=""; privKey=null; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
+$("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.rej=[]; R.adj={}; R.adjSum={}; R.kp=null; R.fp=""; privKey=null; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
 
 // início: recupera a última rodada salva
 load(); loadRoom(); applyMode(); renderAll(); roomUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); ensureKey().then(()=>{ listen(); pub(); });}

@@ -67,6 +67,8 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
 .modal{position:fixed;inset:0;background:rgba(10,8,30,.8);display:none;place-items:center;z-index:9;padding:16px}
 .modal.on{display:grid}
 .modal>div{background:var(--panel);border:3px solid var(--gold);border-radius:22px;padding:26px;max-width:420px;text-align:center}
+#sndBox{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;z-index:30}
+#sndBox button{width:48px;height:48px;border-radius:50%;border:0;background:#3b3680;color:#fff;font-size:1.3rem;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -124,6 +126,8 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
 
 <div id="winOv" class="hide"><canvas id="fw"></canvas><div id="winBox"><div id="winBig">BINGO!</div><div id="winSub"></div><button class="btn" id="winOk">Ok</button></div></div>
 
+<div id="sndBox"><button id="sndB" title="Ligar ou desligar os sons">🔊</button><button id="sndV" title="Ligar ou desligar a voz que fala os números">🗣️</button></div>
+
 <div class="modal" id="modal"><div>
   <h2 id="mT" style="color:var(--gold)"></h2>
   <p id="mM" style="font-size:1.05rem"></p>
@@ -135,6 +139,43 @@ const KEY="bingo_cartelas_v1", COL=["B","I","N","G","O"], COLORS=["#3d8bff","#ff
 const RULES={linha:"Somente linha",coluna:"Somente coluna",ou:"Linha ou coluna",qualquer:"Linha, coluna ou diagonal",cheia:"Cartela cheia"};
 const $=id=>document.getElementById(id);
 const letter=n=>COL[Math.min(4,Math.floor((n-1)/15))];
+// ---------- sons (gerados no próprio aparelho, sem arquivos) e voz
+const SND={on:true,voice:true,ctx:null};
+try{ const d=JSON.parse(localStorage.getItem("bingo_snd")||"{}"); if(typeof d.on=="boolean") SND.on=d.on; if(typeof d.voice=="boolean") SND.voice=d.voice; }catch(e){}
+function sndSave(){ try{localStorage.setItem("bingo_snd",JSON.stringify({on:SND.on,voice:SND.voice}))}catch(e){} }
+function ac(){ if(!SND.ctx){ try{ SND.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } try{ if(SND.ctx&&SND.ctx.state==="suspended") SND.ctx.resume(); }catch(e){} return SND.ctx; }
+function tone(f,t,d,type,v,f2){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const o=c.createOscillator(), g=c.createGain(), t0=c.currentTime+t;
+    o.type=type||"sine"; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+d);
+    g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(v||.2,t0+.015); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0+d+.05);
+  }catch(e){}
+}
+function noise(t,d,v,freq,type){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const n=Math.max(1,Math.floor(c.sampleRate*d)), buf=c.createBuffer(1,n,c.sampleRate), a=buf.getChannelData(0);
+    for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*(1-i/n);
+    const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(), t0=c.currentTime+t;
+    s.buffer=buf; f.type=type||"lowpass"; f.frequency.value=freq||1200; g.gain.setValueAtTime(v||.2,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0);
+  }catch(e){}
+}
+function sndSpin(d){ d=d||1.5; for(let i=0;i<Math.floor(d*16);i++) tone(900+Math.random()*1600,Math.random()*d,.035,"square",.045); noise(0,d,.05,500,"bandpass"); } // globo girando: bolinhas batendo
+function sndDrop(){ tone(900,0,.28,"sine",.22,180); tone(320,.42,.09,"sine",.16,240); tone(240,.6,.07,"sine",.1,200); noise(0,.05,.08,3000,"highpass"); } // bola caindo e quicando
+function sndPend(){ tone(660,0,.14,"triangle",.2); tone(880,.14,.14,"triangle",.2); tone(1100,.28,.3,"triangle",.2); } // completou: aguarde a conferência
+function sndPifado(){ [600,800,1000].forEach((f,i)=>tone(f,i*.13,.12,"square",.12)); tone(1200,.45,.25,"square",.1); }
+function sndWin(){ [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.16,.22,"triangle",.22)); [523,659,784,1047].forEach(f=>tone(f,1.2,1.2,"sawtooth",.07)); }
+function sndBoom(){ noise(0,.5,.22,400,"lowpass"); tone(120,0,.35,"sine",.25,40); for(let i=0;i<6;i++) tone(1500+Math.random()*2500,.15+Math.random()*.4,.05,"square",.04); }
+function say(text){ if(!SND.on||!SND.voice||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="pt-BR"; u.rate=.95; speechSynthesis.speak(u); }catch(e){} }
+function sayBall(n){ say(letter(n)+". "+n+"."); }
+function sndUI(){ $("sndB").textContent=SND.on?"🔊":"🔇"; $("sndB").style.opacity=SND.on?1:.6; $("sndV").style.opacity=SND.on&&SND.voice?1:.4; }
+$("sndB").onclick=()=>{ SND.on=!SND.on; sndSave(); sndUI(); if(SND.on){ ac(); tone(880,0,.12,"sine",.18); } else { try{speechSynthesis.cancel()}catch(e){} } };
+$("sndV").onclick=()=>{ SND.voice=!SND.voice; sndSave(); sndUI(); if(SND.voice&&SND.on){ ac(); say("Voz ligada"); } else { try{speechSynthesis.cancel()}catch(e){} } };
+document.addEventListener("pointerdown",()=>ac(),{once:true}); sndUI();
+
 // ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
 const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
 const isMq=u=>/^wss?:\/\//i.test(u);
@@ -241,6 +282,12 @@ function join(){
 }
 $("joinBtn").onclick=join;
 
+const nk=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
+function nameTaken(){
+  const n=S.name; presOff(); S.joined=false; closeNet(); save(); renderAll(); setConn("🟡 Escolha outro nome para entrar.");
+  showModal("Nome em uso",`Já existe um jogador com o nome <b>${esc(n)}</b> nesta sala. Digite seu nome com um sobrenome (por exemplo: <b>${esc(n)} Silva</b>) e toque em Entrar de novo.`);
+  try{ $("sName").focus(); $("sName").select(); }catch(e){}
+}
 function banCheck(list){ const me=esc(S.name).toLowerCase(); return (list||[]).some(b=>(b.c&&b.c===S.cid)||(b.n&&String(b.n).toLowerCase()===me)); }
 function goBanned(){ presOff(); S.banned=S.room; S.joined=false; closeNet(); save(); renderAll(); }
 // cartelas dadas ou retiradas pelo apresentador (cada ajuste só vale uma vez)
@@ -261,10 +308,11 @@ function applyAdj(){
 function applyState(m){
   if(m.ts<S.ts) return; // mensagem antiga reenviada pelo servidor
   if(banCheck(m.ban)){ goBanned(); return; }
+  if((m.rej||[]).some(r=>r.c===S.cid&&r.k===nk(S.name))){ nameTaken(); return; }
   const sidCh=m.sid!==S.sid, rdCh=!sidCh&&m.round!==S.round, changed=sidCh||rdCh;
   if(sidCh){ if(S.cards.length||S.orders.length) info="A sala foi reiniciada pelo apresentador. Suas cartelas foram limpas."; S.cards=[]; S.orders=[]; }
   else if(rdCh&&S.cards.length){ // nova rodada: as cartelas ficam, só as marcações zeram
-    S.cards.forEach(c=>{c.m=[];c.sent=false;});
+    S.cards.forEach(c=>{c.m=[];c.sent=false;c.tries=0;});
     info="Nova rodada! Suas cartelas foram mantidas. Antes do primeiro sorteio, escolha manter os números ou trocar."; }
   const prev=S.drawn.length;
   S.sid=m.sid; S.round=m.round; S.ts=m.ts; S.drawn=m.drawn||[]; S.prize=m.prize||"";
@@ -272,6 +320,8 @@ function applyState(m){
   S.price=+m.price||0; S.pix=m.pix||null; S.paid=m.paid||[]; S.ended=!!m.ended;
   if(m.pk&&JSON.stringify(m.pk)!==JSON.stringify(S.hostKey)){ S.hostKey=m.pk; S.x=""; S.xf=""; }
   processPaid(); applyAdj(); save(); renderAll(!changed&&S.drawn.length>prev); checkWins(); encCpf(); checkWin();
+  if(!changed&&S.drawn.length>prev&&S.drawn.length-prev<=2){ sndDrop(); const n=S.drawn[S.drawn.length-1]; setTimeout(()=>sayBall(n),350); }
+  pifAlert();
 }
 
 // ---------- CPF criptografado: só o apresentador (dono da chave privada) consegue abrir
@@ -299,13 +349,17 @@ function pifNums(c){
   return full?[]:[...out];
 }
 const pifCount=()=>S.cards.filter(c=>pifNums(c).length).length;
+let lastPif=-1;
+function pifAlert(){ // alerta quando passa a ter cartela pifada (não toca ao reabrir a página)
+  const n=pifCount(); if(lastPif>=0&&n>lastPif&&!S.paused){ sndPifado(); setTimeout(()=>say("Você está pifado!"),650); } lastPif=n;
+}
 // ---------- tela de vitória com fogos de artifício
 let fwRAF=0;
 function fireworks(on){
   const cv=$("fw"), cx=cv.getContext("2d"); cancelAnimationFrame(fwRAF); cx.clearRect(0,0,cv.width,cv.height);
   if(!on||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   cv.width=innerWidth; cv.height=innerHeight; let ps=[], t=0;
-  const burst=()=>{ const x=cv.width*(.15+Math.random()*.7), y=cv.height*(.12+Math.random()*.45), h=Math.random()*360;
+  const burst=()=>{ if(ovMode) sndBoom(); const x=cv.width*(.15+Math.random()*.7), y=cv.height*(.12+Math.random()*.45), h=Math.random()*360;
     for(let i=0;i<70;i++){ const a=Math.random()*6.283, v=2+Math.random()*5; ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:70+Math.random()*30,h:h+Math.random()*40}); } };
   const loop=()=>{ t++; cx.fillStyle="rgba(10,8,30,.22)"; cx.fillRect(0,0,cv.width,cv.height); if(t%28==1) burst();
     ps=ps.filter(p=>p.l>0); for(const p of ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=.06; p.vx*=.99; p.l--; cx.fillStyle=`hsla(${p.h},100%,60%,${Math.min(1,p.l/40)})`; cx.fillRect(p.x,p.y,3,3); }
@@ -317,7 +371,8 @@ function celebrate(win){
   ovMode=win?"win":"pend";
   $("winBig").innerHTML=win?"BINGO!<br>VOCÊ GANHOU!":"BINGO!";
   const extra=win?[S.prize?"Prêmio: <b>"+esc(S.prize)+"</b>":"",S.bingo&&S.bingo.note?esc(S.bingo.note):""].filter(Boolean).join("<br>"):"Você completou! Aguarde a conferência do apresentador.";
-  $("winSub").innerHTML=extra; $("winOv").classList.remove("hide"); fireworks(win);
+  $("winSub").innerHTML=extra; $("winOv").classList.remove("hide"); fireworks(true); sndWin();
+  setTimeout(()=>say(win?"Bingo! Você ganhou! Parabéns!":"Bingo!"),1300);
   try{ if(navigator.vibrate) navigator.vibrate(win?[200,100,200,100,400]:[150]); }catch(e){}
 }
 function closeOv(){ $("winOv").classList.add("hide"); ovMode=""; fireworks(false); }
@@ -427,7 +482,8 @@ async function send(c){
     if(!r.ok) throw new Error(r.status);
     info=`🎉 Sua cartela #${c.id} fechou! O apresentador foi avisado e vai conferir.`;
   }catch(e){
-    c.sent=false; save(); info="⚠️ Não consegui avisar o apresentador. Toque em “Cantar bingo”.";
+    c.sent=false; c.tries=(c.tries||0)+1; save(); info="⚠️ Não consegui avisar o apresentador agora. Tentando de novo…";
+    if(c.tries<=8) setTimeout(()=>{ if(!c.sent&&pat(c)) send(c); },3000);
   }
   renderStatus(); renderCards();
 }
@@ -496,6 +552,7 @@ const q=new URLSearchParams(location.search), qs=(q.get("sala")||"").toUpperCase
 if(qs){ S.linkK=q.get("k")||""; $("sRoom").value=qs; S.server=q.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
   if(S.joined&&S.room!==qs){ S.joined=false; } // veio de um link de outra sala
   setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e toque em Entrar."); }
+if(S.joined&&(!cpfOk(S.cpf)||!S.adult)){ S.joined=false; save(); setConn("🔒 O sistema foi atualizado: informe seu CPF e confirme que tem 18 anos para entrar."); }
 renderAll();
 if(S.joined&&S.room&&(!qs||S.room===qs)) connect();
 </script>
