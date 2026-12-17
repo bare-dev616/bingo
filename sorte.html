@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🍀 Número da sorte</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#14301f;--panel:#1d4430;--line:#2f6447;--tx:#f2fbf4;--mut:#a9cdb6;--gold:#ffc83d;--G:#43d18b;--O:#ff9f3d;--R:#ff5d73}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Nunito,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3,button{font-family:"Baloo 2",system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px 16px 90px}
+h1{margin:0;font-size:2rem;color:var(--gold)}
+h2{margin:0 0 10px;font-size:1.25rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+label{font-size:.85rem;color:var(--mut);display:block;margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0f2418;color:var(--tx);font:inherit}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-size:1rem;font-weight:800;cursor:pointer;background:var(--gold);color:#241d00}
+.btn.alt{background:#2f6447;color:var(--tx)}
+.btn.big{font-size:1.2rem;padding:14px 20px}
+.btn:disabled{opacity:.5;cursor:default}
+.hide{display:none!important}
+.empty{color:var(--mut);font-size:.9rem}
+.banner{border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:700;background:#0f2418;border:1px solid var(--line)}
+.banner.good{border-color:var(--G);color:var(--G)}
+.banner.warn{border-color:var(--gold);color:var(--gold)}
+.tabs{display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px;flex-wrap:wrap;margin-top:12px}
+.tabs button{border:0;background:none;color:var(--mut);padding:8px 16px;border-radius:999px;font-size:1rem;cursor:pointer;font-weight:700}
+.tabs button.on{background:var(--gold);color:#241d00}
+.ord{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ord .btn{padding:6px 12px;font-size:.9rem}
+.confbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;background:#2f6447;font-size:.8rem;font-weight:700;margin:2px 0}
+.chip.ok{background:var(--G);color:#04281a}.chip.off{background:#555}
+.pay{border:2px solid var(--gold);border-radius:14px;padding:12px;margin-top:12px;background:#0f2418}
+.pay textarea{height:84px;font:12px monospace}
+.qr{background:#fff;padding:10px;border-radius:12px;display:inline-block;margin:8px 0}
+.nb{border:1px solid var(--line);background:#0f2418;color:var(--tx);border-radius:8px;padding:8px 0;font:inherit;font-size:.85rem;cursor:pointer}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:5px;margin-top:8px}
+.nb.sold{background:#5b1d2b;border-color:#8a2c40;color:#f4a3b3}
+.nb.res{background:#6b4a0f;border-color:#b07d1a;color:#ffd98a}
+.nb.sel{background:var(--gold);color:#241d00;border-color:var(--gold);font-weight:800}
+.nb.mine{background:var(--G);color:#04281a;border-color:var(--G);font-weight:800}
+.nb.minep{background:#2a4f8a;border:2px dashed var(--gold);color:#fff}
+.rfHead{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.rfg{width:130px;height:130px;border-radius:50%;flex:none;border:5px solid #7fd1a3;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.35),rgba(255,255,255,.05) 55%,rgba(0,0,0,.25));display:grid;place-items:center;font-family:"Baloo 2",system-ui;font-weight:800;font-size:2.2rem;color:var(--gold);overflow:hidden;position:relative}
+.rfg.spin::before{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 20%,rgba(255,200,61,.6) 20% 25%,transparent 25% 60%,rgba(67,209,139,.6) 60% 65%,transparent 65%);animation:rfrot .5s linear infinite}
+@keyframes rfrot{to{transform:rotate(360deg)}}
+.bar{height:16px;border-radius:99px;background:#0f2418;border:1px solid var(--line);overflow:hidden;display:flex;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--G)}.bar i.r{background:var(--O)}
+.pct{font-weight:800;color:var(--gold);font-size:1.05rem}
+.rcBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.rcBtns .btn{padding:10px 8px;font-size:.95rem}
+.tierRow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(5,15,10,.82);display:none;place-items:center;z-index:25;padding:16px;overflow:auto}
+.modal.on{display:grid}
+.modal>div{background:var(--panel);border:3px solid var(--gold);border-radius:22px;padding:22px;max-width:460px;width:100%;text-align:center}
+.modal h2{color:var(--gold)}
+#winOv{position:fixed;inset:0;z-index:20;background:rgba(5,15,10,.9);display:grid;place-items:center;text-align:center;padding:20px}
+#winOv.hide{display:none}
+#fw{position:absolute;inset:0;width:100%;height:100%}
+#winBox{position:relative}
+#winBig{font-family:"Baloo 2";font-weight:800;font-size:min(13vw,4.2rem);line-height:1.05;color:var(--gold);text-shadow:0 0 30px rgba(255,200,61,.7);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+#winSub{margin:14px 0 18px;font-size:1.15rem}
+#sndBox{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;z-index:30}
+#sndBox button{width:48px;height:48px;border-radius:50%;border:0;background:#2f6447;color:#fff;font-size:1.3rem;box-shadow:0 4px 12px rgba(0,0,0,.4);cursor:pointer}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>🍀 Número da sorte</h1>
+<div class="tabs" id="roleTabs"><button id="roleP" class="on">🎟️ Jogar</button><button id="roleH">🎙️ Sou o apresentador</button></div>
+
+<!-- ===================== JOGADOR ===================== -->
+<div id="vPlayer">
+<section class="card">
+  <h2>Entrar na sala</h2>
+  <div class="row">
+    <div><label for="sName">Seu nome</label><input id="sName" placeholder="Nome e sobrenome" maxlength="30"></div>
+    <div><label for="sCpf">Seu CPF</label><input id="sCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"></div>
+    <div><label for="sTel">Telefone (WhatsApp)</label><input id="sTel" type="tel" inputmode="tel" maxlength="16" placeholder="(11) 99999-9999"></div>
+    <div><label for="sRoom">Código da sala</label><input id="sRoom" placeholder="Ex.: K7Q2XM" autocapitalize="characters"></div>
+  </div>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b> e autorizo informar meu CPF e telefone ao apresentador desta sala. Eles são criptografados: só o apresentador consegue vê-los.</span></label>
+  <button class="btn big" id="joinBtn" style="margin-top:12px">Entrar na sala</button>
+  <details style="margin-top:10px"><summary class="empty">Servidor (só mude se o apresentador pedir)</summary>
+    <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+  <div class="banner" id="conn">Digite seu nome, CPF, telefone e o código da sala informado pelo apresentador.</div>
+</section>
+<div id="rfcList"></div>
+</div>
+
+<!-- ===================== APRESENTADOR ===================== -->
+<div id="vHost" class="hide">
+<section class="card">
+  <h2>🎙️ Sala do apresentador</h2>
+  <div class="row">
+    <div><label for="hCode">Código da sala</label><input id="hCode" readonly></div>
+    <button class="btn" id="hOn">Ligar sala</button>
+    <button class="btn alt" id="hNew">Novo código</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label for="hPix">Chave PIX (celular: +5511999999999)</label><input id="hPix" placeholder="CPF, e-mail, celular ou chave aleatória"></div>
+    <div><label for="hPixName">Nome do recebedor</label><input id="hPixName" maxlength="25"></div>
+    <div><label for="hPixCity">Cidade</label><input id="hPixCity" maxlength="15"></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label for="hLink">Endereço desta página na internet</label><input id="hLink" placeholder="https://seusite.github.io/bingo/sorte.html"></div>
+    <button class="btn" id="hWa">Enviar link no WhatsApp</button>
+    <button class="btn alt" id="hCopy">Copiar link</button>
+  </div>
+  <details style="margin-top:8px"><summary class="empty">Servidor e backup</summary><div style="margin-top:8px"><input id="hServer" value="wss://broker.hivemq.com:8884/mqtt"></div>
+    <div class="confbtns"><button class="btn alt" id="hBk">💾 Salvar backup</button><button class="btn alt" id="hRs">📂 Restaurar backup</button><input type="file" id="hRsF" accept=".json,application/json" class="hide"></div></details>
+  <p class="empty" id="hSt" style="margin:8px 0 0">Sala desligada.</p>
+  <details style="margin-top:10px" id="hPlDet"><summary><b>👥 Jogadores cadastrados: <span id="hPlN">0</span></b></summary><div id="hPlList"></div></details>
+</section>
+<section class="card">
+  <h2>🍀 Sorteios</h2>
+  <button class="btn" id="rfNewBtn">➕ Novo sorteio</button>
+  <div id="rfNotes" style="margin-top:8px"></div>
+</section>
+<div id="rfList"></div>
+</div>
+</main>
+
+<div id="winOv" class="hide"><canvas id="fw"></canvas><div id="winBox"><div id="winBig"></div><div id="winSub"></div><button class="btn" id="winOk">Ok</button></div></div>
+<div id="sndBox"><button id="sndB" title="Ligar ou desligar os sons">🔊</button><button id="sndV" title="Ligar ou desligar a voz">🗣️</button></div>
+<div class="modal" id="modal"><div>
+  <h2 id="mT"></h2>
+  <div id="mM" style="font-size:1.02rem"></div>
+  <div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button class="btn alt hide" id="mNo">Cancelar</button><button class="btn" id="mOk">Ok</button></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cleanId=t=>String(t||"").replace(/[^a-z0-9]/gi,"").slice(0,24);
+const nk=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim().toLowerCase();
+const hhmm=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const rnd=n=>Array.from(crypto.getRandomValues(new Uint32Array(n)),x=>"abcdefghijklmnopqrstuvwxyz0123456789"[x%36]).join("");
+let onOk=null;
+function showModal(t,m,fn,label){ onOk=fn||null; $("mT").textContent=t; $("mM").innerHTML=m; $("mNo").classList.toggle("hide",!fn); $("mOk").textContent=label||"Ok"; $("modal").classList.add("on"); }
+$("mOk").onclick=()=>{ $("modal").classList.remove("on"); const f=onOk; onOk=null; if(f) f(); };
+$("mNo").onclick=()=>{ $("modal").classList.remove("on"); onOk=null; };
+const letter=()=>"";
+// ---------- sons (gerados no próprio aparelho, sem arquivos) e voz
+const SND={on:true,voice:true,ctx:null};
+try{ const d=JSON.parse(localStorage.getItem("bingo_snd")||"{}"); if(typeof d.on=="boolean") SND.on=d.on; if(typeof d.voice=="boolean") SND.voice=d.voice; }catch(e){}
+function sndSave(){ try{localStorage.setItem("bingo_snd",JSON.stringify({on:SND.on,voice:SND.voice}))}catch(e){} }
+function ac(){ if(!SND.ctx){ try{ SND.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } try{ if(SND.ctx&&SND.ctx.state==="suspended") SND.ctx.resume(); }catch(e){} return SND.ctx; }
+function tone(f,t,d,type,v,f2){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const o=c.createOscillator(), g=c.createGain(), t0=c.currentTime+t;
+    o.type=type||"sine"; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+d);
+    g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(v||.2,t0+.015); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0+d+.05);
+  }catch(e){}
+}
+function noise(t,d,v,freq,type){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const n=Math.max(1,Math.floor(c.sampleRate*d)), buf=c.createBuffer(1,n,c.sampleRate), a=buf.getChannelData(0);
+    for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*(1-i/n);
+    const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(), t0=c.currentTime+t;
+    s.buffer=buf; f.type=type||"lowpass"; f.frequency.value=freq||1200; g.gain.setValueAtTime(v||.2,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0);
+  }catch(e){}
+}
+function sndSpin(d){ d=d||1.5; for(let i=0;i<Math.floor(d*16);i++) tone(900+Math.random()*1600,Math.random()*d,.035,"square",.045); noise(0,d,.05,500,"bandpass"); } // globo girando: bolinhas batendo
+function sndDrop(){ tone(900,0,.28,"sine",.22,180); tone(320,.42,.09,"sine",.16,240); tone(240,.6,.07,"sine",.1,200); noise(0,.05,.08,3000,"highpass"); } // bola caindo e quicando
+function sndPend(){ tone(660,0,.14,"triangle",.2); tone(880,.14,.14,"triangle",.2); tone(1100,.28,.3,"triangle",.2); } // completou: aguarde a conferência
+function sndPifado(){ [600,800,1000].forEach((f,i)=>tone(f,i*.13,.12,"square",.12)); tone(1200,.45,.25,"square",.1); }
+function sndWin(){ [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.16,.22,"triangle",.22)); [523,659,784,1047].forEach(f=>tone(f,1.2,1.2,"sawtooth",.07)); }
+function sndBoom(){ noise(0,.5,.22,400,"lowpass"); tone(120,0,.35,"sine",.25,40); for(let i=0;i<6;i++) tone(1500+Math.random()*2500,.15+Math.random()*.4,.05,"square",.04); }
+function say(text){ if(!SND.on||!SND.voice||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="pt-BR"; u.rate=.95; speechSynthesis.speak(u); }catch(e){} }
+function sayBall(n){ say(letter(n)+". "+n+"."); }
+function sndUI(){ $("sndB").textContent=SND.on?"🔊":"🔇"; $("sndB").style.opacity=SND.on?1:.6; $("sndV").style.opacity=SND.on&&SND.voice?1:.4; }
+$("sndB").onclick=()=>{ SND.on=!SND.on; sndSave(); sndUI(); if(SND.on){ ac(); tone(880,0,.12,"sine",.18); } else { try{speechSynthesis.cancel()}catch(e){} } };
+$("sndV").onclick=()=>{ SND.voice=!SND.voice; sndSave(); sndUI(); if(SND.voice&&SND.on){ ac(); say("Voz ligada"); } else { try{speechSynthesis.cancel()}catch(e){} } };
+document.addEventListener("pointerdown",()=>ac(),{once:true}); sndUI();
+
+
+// ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
+const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const isMq=u=>/^wss?:\/\//i.test(u);
+function MqClient(url,onMsg,onState,will){
+  const enc=new TextEncoder(),dec=new TextDecoder();
+  let ws=null,ready=false,closed=false,buf=new Uint8Array(0),subs=[],pid=1,pingT=null,retryT=null;
+  const cid="bg"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+  const str=s=>{const b=enc.encode(s);return [b.length>>8,b.length&255,...b]};
+  const rl=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o};
+  const pkt=(h,body)=>new Uint8Array([h,...rl(body.length),...body]);
+  const sendSub=t=>{ws.send(pkt(0x82,[pid>>8,pid&255,...str(t),0])); pid=(pid%65000)+1;};
+  function retry(){ if(closed) return; clearTimeout(retryT); retryT=setTimeout(open,3000); }
+  function open(){
+    if(closed) return; ready=false; buf=new Uint8Array(0);
+    try{ ws=new WebSocket(url,"mqtt"); }catch(e){ retry(); return; }
+    ws.binaryType="arraybuffer";
+    ws.onopen=()=>{ // "testamento": o servidor publica isto sozinho se a conexão cair (aba fechada, sem sinal)
+      let wb=[]; if(will){ const w=enc.encode(JSON.stringify(will.payload)); wb=[...str(will.topic),w.length>>8,w.length&255,...w]; }
+      ws.send(pkt(0x10,[...str("MQTT"),4,will?0x26:2,0,60,...str(cid),...wb])); };
+    ws.onmessage=e=>feed(new Uint8Array(e.data));
+    ws.onclose=()=>{ ready=false; clearInterval(pingT); onState(false); retry(); };
+    ws.onerror=()=>{};
+  }
+  function feed(d){
+    const n=new Uint8Array(buf.length+d.length); n.set(buf); n.set(d,buf.length); buf=n;
+    while(buf.length>=2){
+      let i=1,len=0,mul=1,b;
+      do{ if(i>=buf.length) return; b=buf[i++]; len+=(b&127)*mul; mul*=128; }while(b&128);
+      if(buf.length<i+len) return;
+      const h=buf[0], body=buf.slice(i,i+len); buf=buf.slice(i+len);
+      const type=h>>4;
+      if(type==2){ ready=true; subs.forEach(sendSub); clearInterval(pingT); pingT=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},30000); onState(true); }
+      else if(type==3){ const tl=(body[0]<<8)|body[1], topic=dec.decode(body.slice(2,2+tl)); let off=2+tl; if((h>>1)&3) off+=2; onMsg(topic,dec.decode(body.slice(off))); }
+    }
+  }
+  open();
+  return {
+    sub(t){ subs.push(t); if(ready) sendSub(t); },
+    pub(t,obj,retain){ if(!ready) throw new Error("offline"); ws.send(pkt(0x30|(retain?1:0),[...str(t),...enc.encode(typeof obj=="string"?obj:JSON.stringify(obj))])); },
+    close(){ closed=true; clearTimeout(retryT); clearInterval(pingT); try{ws.close()}catch(e){} },
+    get ready(){return ready}
+  };
+}
+
+function crc16(t){let c=0xFFFF;for(const ch of t){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,"0")}
+function pixPayload(k,name,city,amount,txid){
+  const f=(id,v)=>id+String(v.length).padStart(2,"0")+v;
+  const cl=(t,n)=>(String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ]/g,"").toUpperCase().slice(0,n))||"NA";
+  const p=f("00","01")+f("01","11")+f("26",f("00","br.gov.bcb.pix")+f("01",k))+f("52","0000")+f("53","986")+f("54",amount.toFixed(2))+f("58","BR")+f("59",cl(name,25))+f("60",cl(city,15))+f("62",f("05",("SORTE"+txid).toUpperCase().slice(0,25)))+"6304";
+  return p+crc16(p);
+}
+
+let fwRAF=0;
+function fireworks(on){
+  const cv=$("fw"), cx=cv.getContext("2d"); cancelAnimationFrame(fwRAF); cx.clearRect(0,0,cv.width,cv.height);
+  if(!on||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  cv.width=innerWidth; cv.height=innerHeight; let ps=[], t=0;
+  const burst=()=>{ if(ovMode) sndBoom(); const x=cv.width*(.15+Math.random()*.7), y=cv.height*(.12+Math.random()*.45), h=Math.random()*360;
+    for(let i=0;i<70;i++){ const a=Math.random()*6.283, v=2+Math.random()*5; ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:70+Math.random()*30,h:h+Math.random()*40}); } };
+  const loop=()=>{ t++; cx.fillStyle="rgba(10,8,30,.22)"; cx.fillRect(0,0,cv.width,cv.height); if(t%28==1) burst();
+    ps=ps.filter(p=>p.l>0); for(const p of ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=.06; p.vx*=.99; p.l--; cx.fillStyle=`hsla(${p.h},100%,60%,${Math.min(1,p.l/40)})`; cx.fillRect(p.x,p.y,3,3); }
+    if(t<620) fwRAF=requestAnimationFrame(loop); };
+  loop();
+}
+
+const cpfDigits=t=>String(t).replace(/\D/g,"");
+function cpfOk(t){ t=cpfDigits(t); if(t.length!==11||/^(\d)\1{10}$/.test(t)) return false;
+  for(let k=9;k<11;k++){ let d=0; for(let i=0;i<k;i++) d+=t[i]*(k+1-i); d=(d*10)%11%10; if(+t[k]!==d) return false; } return true; }
+const fmtCpf=t=>{ t=cpfDigits(t).slice(0,11); return t.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/,"$1.$2.$3").replace(/\.(\d{3})(\d)/,".$1-$2"); };
+
+async function fpOf(j){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(j.n))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
+
+// ---------- utilidades do Número da sorte
+const RFPAGE=200;
+const brl=c=>"R$ "+(c/100).toFixed(2).replace(".",",");
+const toCents=s=>{ s=String(s||"").trim(); if(!s) return 0; if(s.includes(",")) s=s.replace(/\./g,"").replace(",","."); const v=parseFloat(s); return isFinite(v)?Math.round(v*100):0; };
+function bsDec(b64,n){ const out=new Set(); if(!b64) return out; let s=""; try{ s=atob(b64); }catch(e){ return out; } for(let i=0;i<s.length;i++){ const b=s.charCodeAt(i); if(!b) continue; for(let k=0;k<8;k++) if(b&(1<<k)){ const num=i*8+k+1; if(num<=n) out.add(num); } } return out; }
+function bsEnc(set,n){ const a=new Uint8Array(Math.ceil(n/8)); set.forEach(i=>{ a[(i-1)>>3]|=1<<((i-1)&7); }); let s=""; for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+// "34,12,100" e também faixas "10-20"
+function parseNums(txt,n){
+  const out=[], bad=[];
+  String(txt||"").split(/[\s,;]+/).filter(Boolean).forEach(tok=>{
+    const m=tok.match(/^(\d+)-(\d+)$/);
+    if(m){ let a=+m[1], b=+m[2]; if(a>b)[a,b]=[b,a]; if(b-a>2000){ bad.push(tok); return; } for(let i=a;i<=b;i++) out.push(i); }
+    else if(/^\d+$/.test(tok)) out.push(+tok); else bad.push(tok);
+  });
+  const u=[...new Set(out)]; return {nums:u.filter(x=>x>=1&&x<=n), out:u.filter(x=>x<1||x>n).concat(bad)};
+}
+// menor custo para comprar exatamente q números combinando os valores (ex.: 1 por 10,00 e 5 por 20,00)
+function priceFor(tiers,q){
+  const best=Array(q+1).fill(Infinity), pk=Array(q+1).fill(0); best[0]=0;
+  for(let i=1;i<=q;i++) for(const t of tiers) if(t.q<=i&&best[i-t.q]+t.v<best[i]){ best[i]=best[i-t.q]+t.v; pk[i]=t.q; }
+  if(!isFinite(best[q])) return null;
+  const parts={}; let i=q; while(i>0){ parts[pk[i]]=(parts[pk[i]]||0)+1; i-=pk[i]; }
+  return {cents:best[q], parts:Object.entries(parts).map(([k,c])=>({q:+k,c}))};
+}
+const partsTxt=(tiers,pr)=>pr.parts.map(p=>`${p.c} × ${p.q} número${p.q>1?"s":""} a ${brl(tiers.find(t=>t.q===p.q).v)}`).join(" + ");
+const riN=n=>{ const u=new Uint32Array(1), lim=Math.floor(4294967296/n)*n; let x; do{ crypto.getRandomValues(u); x=u[0]; }while(x>=lim); return x%n; };
+// sons do Número da sorte
+function sndNotify(){ tone(880,0,.22,"sine",.22); tone(660,.2,.4,"sine",.22); }
+function sndCash(){ tone(1319,0,.08,"square",.1); tone(1760,.09,.35,"square",.1); }
+function sndBuzz(){ tone(150,0,.28,"sawtooth",.18); }
+function sndTick(){ tone(1300,0,.03,"square",.07); }
+function sndOk(){ tone(660,0,.1,"triangle",.2); tone(990,.1,.2,"triangle",.2); }
+function sndLose(){ tone(500,0,.2,"triangle",.15,300); tone(300,.22,.35,"triangle",.15,200); }
+
+// ---------- telefone
+const telDigits=t=>{ t=String(t||"").replace(/\D/g,""); if(t.length>11&&t.startsWith("55")) t=t.slice(2); return t.slice(0,11); };
+const telOk=t=>{ const d=telDigits(t); return (d.length===10||d.length===11)&&!/^0/.test(d); };
+const fmtTel=t=>{ const d=telDigits(t); return d.length===11?d.replace(/^(\d{2})(\d{5})(\d{4})$/,"($1) $2-$3"):d.length===10?d.replace(/^(\d{2})(\d{4})(\d{4})$/,"($1) $2-$3"):d; };
+const maskTel=v=>{ const d=String(v||"").replace(/\D/g,"").slice(0,11); return d.length>10?d.replace(/^(\d{2})(\d{5})(\d{0,4})/,"($1) $2-$3"):d.length>6?d.replace(/^(\d{2})(\d{4})(\d{0,4})/,"($1) $2-$3"):d.length>2?d.replace(/^(\d{2})(\d+)/,"($1) $2"):d; };
+document.addEventListener("input",e=>{ if(e.target.matches&&e.target.matches('input[type=tel]')) e.target.value=maskTel(e.target.value); });
+// ---------- barra com a porcentagem de números vendidos
+function salesBar(n,sold,res){
+  const ps=n?sold/n*100:0, pr=n?res/n*100:0, f=v=>(Math.round(v*10)/10).toString().replace(".",",");
+  return `<div style="margin-top:10px;text-align:center"><span class="pct">${f(ps)}% vendido</span>${res?` <span class="empty">· ${f(pr)}% reservado</span>`:""}</div><div class="bar" title="${sold} vendidos de ${n}"><i style="width:${ps}%"></i><i class="r" style="width:${pr}%"></i></div>`;
+}
+// ---------- comprovante dos números (imagem + texto para o WhatsApp)
+const unesc=s=>{ const t=document.createElement("textarea"); t.innerHTML=String(s||""); return t.value; };
+const maskCpf=c=>c?String(c).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"***.$2.$3-**"):"";
+let RC=null;
+function rcText(d){
+  return `🍀 *COMPROVANTE – NÚMERO DA SORTE*\n\n*Sorteio:* ${unesc(d.t)}${d.d?"\n"+unesc(d.d):""}\n*Comprador:* ${unesc(d.n)}${d.tel?"\n*Telefone:* "+fmtTel(d.tel):""}${d.cpf?"\n*CPF:* "+maskCpf(d.cpf):""}\n*Quantidade:* ${d.nums.length} número(s)\n*Números:* ${d.nums.join(", ")}\n*Valor:* ${brl(d.c)}\n*Situação:* ${d.paid?"✅ PAGO":"⏳ AGUARDANDO PAGAMENTO"}\n*Data:* ${new Date(d.ts).toLocaleString("pt-BR")}\n*Código:* ${d.code}\n\nBoa sorte! 🍀`;
+}
+function rcImage(d){
+  const Wd=1080, pad=60, cv=document.createElement("canvas"), x=cv.getContext("2d");
+  const maxChips=240, show=d.nums.slice(0,maxChips), per=8, cw=(Wd-pad*2-(per-1)*12)/per, chH=64, rows=Math.ceil(show.length/per);
+  const desc=unesc(d.d||""), nf=5+(d.tel?1:0), H=250+50+(desc?50:0)+20+nf*56+10+100+50+rows*(chH+12)+10+(d.nums.length>maxChips?60:0)+110;
+  cv.width=Wd; cv.height=H;
+  const font=(w,sz)=>`${w} ${sz}px "Baloo 2", Nunito, system-ui, sans-serif`;
+  const rr=(X,Y,w,h,r,fill)=>{ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath(); x.fillStyle=fill; x.fill(); };
+  const fit=(t,w,sz,wt)=>{ x.font=font(wt,sz); while(x.measureText(t).width>w&&t.length>3) t=t.slice(0,-2)+"…"; return t; };
+  x.fillStyle="#14301f"; x.fillRect(0,0,Wd,H);
+  rr(30,30,Wd-60,H-60,36,"#1d4430");
+  x.textAlign="center"; x.fillStyle="#ffc83d"; x.font=font("800",64); x.fillText("🍀 COMPROVANTE",Wd/2,130);
+  x.fillStyle="#a9cdb6"; x.font=font("700",34); x.fillText("Número da sorte",Wd/2,180);
+  let y=250; x.textAlign="left";
+  const field=(lab,val)=>{ x.fillStyle="#a9cdb6"; x.font=font("700",30); x.fillText(lab,pad+20,y); x.fillStyle="#f2fbf4"; x.fillText(fit(val,Wd-pad*2-260,36,"800"),pad+260,y); y+=56; };
+  x.fillStyle="#ffc83d"; x.font=font("800",44); x.fillText(fit(unesc(d.t),Wd-pad*2-40,44,"800"),pad+20,y); y+=50;
+  if(desc){ x.fillStyle="#a9cdb6"; x.font=font("700",32); x.fillText(fit(desc,Wd-pad*2-40,32,"700"),pad+20,y); y+=50; }
+  y+=20;
+  field("Comprador",unesc(d.n)); if(d.tel) field("Telefone",fmtTel(d.tel)); else y+=0;
+  field("Quantidade",d.nums.length+" número(s)"); field("Valor",brl(d.c));
+  field("Data",new Date(d.ts).toLocaleString("pt-BR")); field("Código",d.code);
+  y+=10; rr(pad+20,y,Wd-pad*2-40,70,35,d.paid?"#43d18b":"#ff9f3d"); x.textAlign="center"; x.fillStyle=d.paid?"#04281a":"#241d00"; x.font=font("800",38); x.fillText(d.paid?"✅ PAGO":"⏳ AGUARDANDO PAGAMENTO",Wd/2,y+48); y+=100;
+  x.fillStyle="#a9cdb6"; x.font=font("700",30); x.fillText("Seus números",Wd/2,y+10); y+=40;
+  show.forEach((n,i)=>{ const cx=pad+(i%per)*(cw+12), cy=y+Math.floor(i/per)*(chH+12); rr(cx,cy,cw,chH,14,"#ffc83d"); x.fillStyle="#241d00"; x.font=font("800",34); x.fillText(String(n),cx+cw/2,cy+45); });
+  y+=rows*(chH+12)+10;
+  if(d.nums.length>maxChips){ x.fillStyle="#a9cdb6"; x.font=font("700",30); x.fillText(`+ ${d.nums.length-maxChips} números (lista completa no texto)`,Wd/2,y+30); }
+  x.fillStyle="#a9cdb6"; x.font=font("700",28); x.fillText("Boa sorte! 🍀",Wd/2,H-60);
+  return cv.toDataURL("image/png");
+}
+function rcShow(d,title){
+  RC={d,url:rcImage(d),txt:rcText(d)};
+  showModal(title||"🧾 Comprovante",`<img src="${RC.url}" alt="Comprovante" style="width:100%;border-radius:12px;margin-top:4px">
+    <div class="rcBtns"><button type="button" class="btn" data-x="rshare">📤 Enviar imagem</button><button type="button" class="btn" data-x="rwa">💬 WhatsApp (texto)</button><button type="button" class="btn alt" data-x="rcopy">📋 Copiar texto</button><button type="button" class="btn alt" data-x="rdl">⬇️ Baixar imagem</button></div>
+    ${d.tel?`<p class="empty" style="margin:8px 0 0">O texto abre direto na conversa de ${fmtTel(d.tel)}.</p>`:""}`,null,"Fechar");
+}
+$("mM").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-x]"); if(!b||!RC||!/^r(share|wa|copy|dl)$/.test(b.dataset.x)) return;
+  const k=b.dataset.x, name="comprovante-"+RC.d.code+".png";
+  if(k==="rwa"){ window.open("https://wa.me/"+(RC.d.tel?"55"+telDigits(RC.d.tel):"")+"?text="+encodeURIComponent(RC.txt),"_blank"); }
+  else if(k==="rcopy"){ try{ await navigator.clipboard.writeText(RC.txt); b.textContent="Copiado ✔"; }catch(x){ b.textContent="Não deu para copiar"; } }
+  else if(k==="rdl"){ const a=document.createElement("a"); a.href=RC.url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+  else if(k==="rshare"){
+    try{ const blob=await (await fetch(RC.url)).blob(), f=new File([blob],name,{type:"image/png"});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:RC.txt}); return; } }catch(x){ if(x&&x.name==="AbortError") return; }
+    const a=document.createElement("a"); a.href=RC.url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    b.textContent="Imagem baixada ✔";
+  }
+});
+// ---------- assinatura digital: ninguém consegue se passar pelo apresentador nem por um jogador
+const b64=buf=>{ const a=new Uint8Array(buf); let s=""; for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); };
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ECP={name:"ECDSA",namedCurve:"P-256"}, ECS={name:"ECDSA",hash:"SHA-256"};
+async function genSign(){ const k=await crypto.subtle.generateKey(ECP,true,["sign","verify"]); return {pub:await crypto.subtle.exportKey("jwk",k.publicKey),priv:await crypto.subtle.exportKey("jwk",k.privateKey)}; }
+const kCache=new Map();
+async function keyFor(jwk,use){
+  const id=use+jwk.x+jwk.y; if(kCache.has(id)) return kCache.get(id);
+  const j=use==="s"?{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y,d:jwk.d,ext:true}:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y,ext:true};
+  const k=await crypto.subtle.importKey("jwk",j,ECP,false,[use==="s"?"sign":"verify"]); kCache.set(id,k); return k;
+}
+async function signed(obj,priv){ const p=JSON.stringify(obj); const sig=await crypto.subtle.sign(ECS,await keyFor(priv,"s"),new TextEncoder().encode(p)); return JSON.stringify({p,s:b64(sig)}); }
+async function verified(raw,pub){
+  try{ const w=typeof raw==="string"?JSON.parse(raw):raw; if(!w||typeof w.p!=="string"||typeof w.s!=="string"||!pub||!pub.x) return null;
+    const ok=await crypto.subtle.verify(ECS,await keyFor(pub,"v"),ub64(w.s),new TextEncoder().encode(w.p)); return ok?JSON.parse(w.p):null; }catch(e){ return null; }
+}
+const sameKey=(a,b)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
+// impressão digital da sala: junta a chave do CPF e a chave de assinatura (vai no link)
+async function roomFp(pk,spk){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([pk.n,spk.x,spk.y])))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
+let ovMode="";
+function closeOv(){ $("winOv").classList.add("hide"); ovMode=""; fireworks(false); }
+$("winOk").onclick=closeOv;
+</script>
+<script>
+// ===================== APRESENTADOR =====================
+const HK="sorte_host_v1", RFK="sorte_rf_v1";
+const H={on:false,server:DEFAULT_SRV,code:"",kp:null,sk:null,fp:"",pix:{k:"",n:"",c:""},link:"",players:{},rej:[],mq:null,started:false,stT:null,last:""};
+const RF={list:[],seen:new Set(),rsp:{},notes:[],anim:{},pg:{},op:{}};
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
+try{ const d=JSON.parse(localStorage.getItem(HK)||"null"); if(d) Object.assign(H,d,{mq:null,started:false,stT:null,last:""}); }catch(e){}
+try{ const d=JSON.parse(localStorage.getItem(RFK)||"null"); if(d){ RF.list=d.list||[]; RF.seen=new Set(d.seen||[]); RF.rsp=d.rsp||{}; RF.notes=d.notes||[]; } }catch(e){}
+if(!H.code) H.code=newCode();
+function hSave(){ try{ localStorage.setItem(HK,JSON.stringify({on:H.on,server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej})); }catch(e){} }
+function rfSave(){ try{ localStorage.setItem(RFK,JSON.stringify({list:RF.list,seen:[...RF.seen].slice(-800),rsp:RF.rsp,notes:RF.notes.slice(-30)})); }catch(e){} }
+const hLive=()=>H.on&&H.mq&&H.mq.ready;
+const hTopic=k=>"sorte/"+H.code.toLowerCase()+"/"+k;
+function hSt(t){ $("hSt").textContent=t; }
+// ---- chave de criptografia do CPF (só este aparelho abre)
+let privKey=null;
+async function ensureKey(){
+  if(H.kp&&H.sk&&H.fp&&H.fpv===2) return;
+  if(!H.kp){ const kp=await crypto.subtle.generateKey({name:"RSA-OAEP",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["encrypt","decrypt"]);
+    H.kp={pub:await crypto.subtle.exportKey("jwk",kp.publicKey),priv:await crypto.subtle.exportKey("jwk",kp.privateKey)}; privKey=null; }
+  if(!H.sk) H.sk=await genSign(); // chave de assinatura do apresentador (fica só neste aparelho)
+  const old=H.fp; H.fp=await roomFp(H.kp.pub,H.sk.pub); H.fpv=2; hSave();
+  if(old&&old!==H.fp) setTimeout(()=>showModal("🔐 Link novo","A segurança da sala foi reforçada. Envie o link de novo para os jogadores (botão “Enviar link no WhatsApp”)."),300);
+}
+// publica uma mensagem assinada (os jogadores descartam o que não tiver a assinatura do apresentador)
+async function hPub(k,obj){ if(!hLive()||!H.sk) return; try{ H.mq.pub(hTopic(k),await signed(obj,H.sk.priv),true); }catch(e){} }
+async function decData(x){
+  try{ if(!H.kp||!x) return {cpf:"",tel:""};
+    privKey=privKey||await crypto.subtle.importKey("jwk",H.kp.priv,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]);
+    const pt=await crypto.subtle.decrypt({name:"RSA-OAEP"},privKey,Uint8Array.from(atob(String(x)),c=>c.charCodeAt(0)));
+    const s=new TextDecoder().decode(pt); let c="",t="";
+    if(s.startsWith("{")){ const o=JSON.parse(s); c=String(o.c||"").replace(/\D/g,""); t=telDigits(o.t); } else c=s.replace(/\D/g,"");
+    return {cpf:cpfOk(c)?c:"",tel:telOk(t)?t:""};
+  }catch(e){ return {cpf:"",tel:""}; }
+}
+// ---- estado da sala publicado para os jogadores (chave pública, PIX e nomes recusados)
+function pubState(){ clearTimeout(H.stT); H.stT=setTimeout(()=>{ if(!hLive()) return;
+  const s={t:"s",pk:H.kp?H.kp.pub:null,spk:H.sk?{kty:"EC",crv:"P-256",x:H.sk.pub.x,y:H.sk.pub.y}:null,pix:H.pix.k?{k:H.pix.k,n:H.pix.n,c:H.pix.c}:null,rej:H.rej.slice(-80),ts:Date.now()};
+  hPub("s",s).then(()=>hSt("🟢 Sala ligada · código "+H.code+". Os jogadores já podem entrar.")); },200); }
+function hConnect(){
+  if(H.mq){ H.mq.close(); H.mq=null; }
+  const base="sorte/"+H.code.toLowerCase();
+  H.mq=MqClient(H.server,(t,p)=>{
+    if(!p) return;
+    if(t.startsWith(base+"/j/")) onJoin(t.split("/").pop(),p);
+    else if(t.startsWith(base+"/rq/")) rqRaw(p,0);
+  },ok=>{ if(!H.on) return; if(ok){ hSt("🟢 Conectado. Publicando a sala…"); pubState(); rfPublishAll(); } else hSt("🟡 Sem conexão com o servidor. Tentando reconectar…"); });
+  H.mq.sub(base+"/j/#"); H.mq.sub(base+"/rq/#");
+}
+// ---- cadastro dos jogadores (nome + CPF criptografado)
+const jq={};
+function onJoin(cid,m){ cid=cleanId(cid); if(!cid) return; jq[cid]=(jq[cid]||Promise.resolve()).then(()=>joinOne(cid,m)).catch(()=>{}); }
+async function joinOne(cid,raw){
+  // o cadastro vem assinado pela chave do próprio jogador; a primeira chave de cada jogador fica valendo
+  let w; try{ w=JSON.parse(raw); }catch(e){ return; }
+  let inner; try{ inner=JSON.parse(w.p); }catch(e){ return; }
+  if(!inner||cleanId(inner.cid)!==cid||!inner.ppk) return;
+  const m=await verified(w,inner.ppk); if(!m) return;
+  const prev=H.players[cid]; if(prev&&prev.ppk&&!sameKey(prev.ppk,m.ppk)) return; // alguém tentando se passar por este jogador
+  const name=esc(String(m.n||"").trim().slice(0,30)); if(!name) return;
+  const dd=m.x?await decData(m.x):{cpf:"",tel:""};
+  const kn=nk(name), clash=Object.entries(H.players).some(([c,p])=>c!==cid&&nk(p.n)===kn);
+  if(clash){ if(!H.rej.some(r=>r.c===cid&&r.k===kn)){ H.rej=H.rej.filter(r=>r.c!==cid); H.rej.push({c:cid,k:kn}); hSave(); pubState(); } return; }
+  if(H.rej.some(r=>r.c===cid)){ H.rej=H.rej.filter(r=>r.c!==cid); pubState(); }
+  const old=H.players[cid];
+  H.players[cid]={n:name,cpf:dd.cpf||(old&&old.cpf)||"",tel:dd.tel||(old&&old.tel)||"",ts:old?old.ts:Date.now(),ppk:{kty:"EC",crv:"P-256",x:m.ppk.x,y:m.ppk.y}};
+  hSave(); renderPlayers();
+}
+function renderPlayers(){
+  const e=Object.entries(H.players).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR"));
+  $("hPlN").textContent=e.length;
+  $("hPlList").innerHTML=e.length?e.map(([cid,p])=>{ const q=RF.list.reduce((a,r)=>a+r.orders.filter(o=>o.cid===cid&&o.st==="paid").reduce((x,o)=>x+o.nums.length,0),0);
+    return `<div class="ord"><span><b>${p.n}</b> · ${p.cpf?"CPF "+fmtCpf(p.cpf):"⚠️ CPF não recebido"}${p.tel?" · 📞 "+fmtTel(p.tel):""} · ${q} número(s) comprado(s)</span></div>`; }).join(""):'<p class="empty">Ninguém entrou ainda.</p>';
+}
+// ---- publicação dos sorteios (os jogadores só veem números vendidos e reservados, sem nomes nem CPF)
+function rfSets(r){ const sold=new Set(), res=new Set(); r.orders.forEach(o=>{ if(o.st==="paid") o.nums.forEach(n=>sold.add(n)); else if(o.st==="pend") o.nums.forEach(n=>res.add(n)); }); return {sold,res}; }
+function rfOcc(r){ const m=new Map(); r.orders.forEach(o=>{ if(o.st!=="cancel") o.nums.forEach(n=>m.set(n,o)); }); return m; }
+function rfPublic(r){ const {sold,res}=rfSets(r), d=r.result;
+  return {id:r.id,t:r.title,d:r.desc,n:r.n,tiers:r.tiers,scope:r.scope,open:r.open&&!d,ct:r.created,sold:bsEnc(sold,r.n),res:bsEnc(res,r.n),dr:d?{num:d.num,ts:d.ts,w:d.name||"",wc:d.cid||"",none:!!d.none}:null,ts:Date.now()}; }
+function rfPubOne(r){ hPub("rf/"+r.id,rfPublic(r)); }
+function rfPubMine(cid){
+  if(!cid||!hLive()) return; const rf={};
+  RF.list.forEach(r=>{ const m=[],p=[]; let mc=0, mts=0; r.orders.forEach(o=>{ if(o.cid!==cid) return; if(o.st==="paid"){ m.push(...o.nums); mc+=o.c; mts=Math.max(mts,o.pts||o.ts); } else if(o.st==="pend") p.push({o:o.oid,n:o.nums,c:o.c,ts:o.ts}); }); if(m.length||p.length) rf[r.id]={m:m.sort((a,b)=>a-b),mc,mts,p}; });
+  hPub("rm/"+cid,{t:"m",cid,ts:Date.now(),rf,rsp:RF.rsp[cid]||{}});
+}
+function rfPublishAll(){ RF.list.forEach(rfPubOne); const c=new Set(Object.keys(RF.rsp)); RF.list.forEach(r=>r.orders.forEach(o=>{ if(o.cid) c.add(o.cid); })); c.forEach(rfPubMine); }
+function rfChanged(r,cids){ rfSave(); if(r) rfPubOne(r); (cids||[]).forEach(rfPubMine); rfRender(); renderPlayers(); }
+function rfNote(x){ RF.notes.push({t:Date.now(),x}); sndNotify(); rfSave(); rfRender(); }
+function rfRspSet(cid,rid,obj){ const o=RF.rsp[cid]=RF.rsp[cid]||{}; o[rid]=obj; const ks=Object.keys(o); if(ks.length>20) ks.slice(0,ks.length-20).forEach(k=>delete o[k]); }
+async function rqRaw(p,tries){
+  let w,inner; try{ w=JSON.parse(p); inner=JSON.parse(w.p); }catch(e){ return; }
+  const cid=cleanId(inner&&inner.cid), pl=H.players[cid];
+  if(!pl||!pl.ppk){ if(tries<2){ setTimeout(()=>rqRaw(p,tries+1),1800); return; }
+    const rid=cleanId(inner&&inner.id); if(!rid||RF.seen.has(rid)) return; RF.seen.add(rid);
+    rfRspSet(cid,rid,{ok:false,msg:"Seu cadastro ainda não chegou ao apresentador. Recarregue a página e tente de novo."}); rfSave(); rfPubMine(cid); return; }
+  const m=await verified(w,pl.ppk); if(!m||cleanId(m.cid)!==cid) return; // assinatura falsa: ignorado
+  rfOnRq(m);
+}
+// ---- pedidos: tratados um de cada vez, então duas compras ao mesmo tempo nunca pegam o mesmo número
+function rfOnRq(m){
+  if(!H.on||!m||m.t!=="q") return;
+  const rid=cleanId(m.id); if(!rid||RF.seen.has(rid)) return;
+  const cid=cleanId(m.cid), pl=H.players[cid];
+  if(!pl||!pl.cpf){ if(!m._r){ m._r=1; setTimeout(()=>rfOnRq(m),1800); return; }
+    RF.seen.add(rid); rfRspSet(cid,rid,{ok:false,msg:"Seu cadastro (nome e CPF) ainda não chegou ao apresentador. Recarregue a página e tente de novo."}); rfSave(); rfPubMine(cid); return; }
+  RF.seen.add(rid);
+  if(hLive()) try{ H.mq.pub(hTopic("rq/"+rid),"",true); }catch(e){} // apaga o pedido do servidor depois de lido
+  const name=pl.n, r=RF.list.find(x=>x.id===m.rf);
+  const fail=msg=>{ rfRspSet(cid,rid,{ok:false,msg}); rfSave(); rfPubMine(cid); };
+  if(m.k==="c"){ const o=r&&r.orders.find(x=>x.oid===cleanId(m.oid)&&x.cid===cid&&x.st==="pend");
+    if(o){ o.st="cancel"; rfNote(`${name} cancelou a reserva de ${o.nums.length} número(s) em "${esc(r.title)}".`); rfChanged(r,[cid]); } else rfSave(); return; }
+  if(!r||!r.open||r.result) return fail("As vendas deste sorteio estão encerradas.");
+  let nums=[...new Set((m.nums||[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=r.n))];
+  const q=Math.min(2000,Math.max(1,parseInt(m.q)||nums.length)), occ=rfOcc(r), rep=[];
+  if(m.mode==="pick"){
+    const bad=nums.filter(x=>occ.has(x));
+    if(bad.length) return fail("Número indisponível: "+bad.slice(0,20).join(", ")+(bad.length>20?"…":""));
+    if(nums.length!==q) return fail("Quantidade de números inválida.");
+  }else{ // aleatório: números que outra pessoa pegou antes são trocados por outros livres
+    const good=nums.filter(x=>!occ.has(x)).slice(0,q), gs=new Set(good), bad=nums.filter(x=>occ.has(x)), need=q-good.length, avail=[];
+    for(let i=1;i<=r.n;i++) if(!occ.has(i)&&!gs.has(i)) avail.push(i);
+    if(avail.length<need) return fail("Só restam "+(avail.length+good.length)+" números disponíveis.");
+    const pick=[]; for(let i=0;i<need;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; pick.push(avail[i]); }
+    nums=good.concat(pick); bad.forEach((b,i)=>{ if(pick[i]!=null) rep.push([b,pick[i]]); });
+  }
+  const pr=priceFor(r.tiers,nums.length); if(!pr) return fail("Não é possível comprar "+nums.length+" número(s) com os valores atuais deste sorteio.");
+  const o={oid:rnd(8),cid,name,cpf:pl.cpf,tel:pl.tel||"",nums:nums.sort((a,b)=>a-b),c:pr.cents,st:"pend",phys:false,ts:Date.now()};
+  r.orders.push(o); rfRspSet(cid,rid,{ok:true,oid:o.oid,n:o.nums,c:o.c,rep});
+  rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" (${brl(o.c)}) — aguardando pagamento.`);
+  rfChanged(r,[cid]);
+}
+function rfPay(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend"||r.result) return; o.st="paid"; o.pts=Date.now(); sndCash(); rfChanged(r,[o.cid]); }
+function rfCancelOrder(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend") return; o.st="cancel"; rfChanged(r,[o.cid]); }
+// ---- venda física
+function rfPhysForm(r,v,err){
+  v=v||{};
+  showModal("🏪 Venda física",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">${err}</p>`:""}
+    <label>Nome do comprador</label><input id="pfN" value="${esc(v.n||"")}" maxlength="30">
+    <label style="margin-top:8px">Telefone (WhatsApp)</label><input id="pfTel" type="tel" inputmode="tel" maxlength="16" value="${esc(v.tel||"")}" placeholder="(11) 99999-9999">
+    <label style="margin-top:8px">CPF (opcional)</label><input id="pfC" inputmode="numeric" value="${esc(v.c||"")}" placeholder="000.000.000-00">
+    <label style="margin-top:8px">Números (ex.: 34,12,100 ou 10-20)</label><input id="pfT" value="${esc(v.t||"")}">
+    <label style="margin-top:8px">ou quantidade de números aleatórios</label><input id="pfQ" type="number" min="0" max="2000" value="${esc(v.q||"")}">
+    <label style="display:flex;gap:10px;align-items:center;margin-top:12px;color:var(--tx);font-size:1rem"><input type="checkbox" id="pfPg" style="width:22px;height:22px" ${v.pg===false?"":"checked"}> Pagamento já recebido</label>
+    <small class="empty">Sem marcar, os números ficam reservados como “aguardando pagamento” e você confirma depois.</small></div>`,
+    ()=>{ const vals={n:$("pfN").value,tel:$("pfTel").value,c:$("pfC").value,t:$("pfT").value,q:$("pfQ").value,pg:$("pfPg").checked}; const e=rfPhys(r,vals); if(e) rfPhysForm(r,vals,e); },"Registrar venda");
+}
+function rfPhys(r,v){
+  if(r.result||!r.open) return "As vendas deste sorteio estão encerradas.";
+  const name=esc(String(v.n||"").trim().slice(0,30)); if(!name) return "Informe o nome do comprador.";
+  if(!telOk(v.tel)) return "Informe o telefone com DDD (ex.: (11) 99999-9999).";
+  const tel=telDigits(v.tel);
+  const cpf=String(v.c||"").replace(/\D/g,""); if(cpf&&!cpfOk(cpf)) return "CPF inválido.";
+  const occ=rfOcc(r); let nums=[];
+  if(String(v.t||"").trim()){
+    const p=parseNums(v.t,r.n); if(p.out.length) return "Número inválido: "+p.out.join(", ");
+    const bad=p.nums.filter(x=>occ.has(x)); if(bad.length) return "Número indisponível: "+bad.slice(0,20).join(", ");
+    nums=p.nums;
+  }else{
+    const q=Math.min(2000,parseInt(v.q)||0); if(q<1) return "Informe os números ou a quantidade de números aleatórios.";
+    const avail=[]; for(let i=1;i<=r.n;i++) if(!occ.has(i)) avail.push(i);
+    if(avail.length<q) return "Só restam "+avail.length+" números disponíveis.";
+    for(let i=0;i<q;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; nums.push(avail[i]); }
+  }
+  if(!nums.length) return "Informe ao menos um número.";
+  const pr=priceFor(r.tiers,nums.length); if(!pr) return "Não é possível vender "+nums.length+" número(s) com os valores atuais.";
+  const paid=v.pg!==false, o={oid:rnd(8),cid:"",name,cpf,tel,nums:nums.sort((a,b)=>a-b),c:pr.cents,st:paid?"paid":"pend",phys:true,ts:Date.now()};
+  if(paid) o.pts=o.ts;
+  r.orders.push(o); (paid?sndCash:sndOk)(); rfChanged(r,[]);
+  rcShow(rcOrder(r,o),paid?"✅ Venda registrada":"⏳ Reserva registrada");
+  return "";
+}
+function rcOrder(r,o){ return {t:r.title,d:r.desc,n:o.name,tel:o.tel||"",cpf:o.cpf||"",nums:o.nums.slice().sort((a,b)=>a-b),c:o.c,paid:o.st==="paid",ts:o.pts||o.ts,code:o.oid.toUpperCase()}; }
+function rcBuyer(r,b){ return {t:r.title,d:r.desc,n:b.name,tel:b.tel||"",cpf:b.cpf||"",nums:b.nums.slice().sort((x,y)=>x-y),c:b.c,paid:true,ts:b.ts,code:(r.id+"-"+b.oids[0]).toUpperCase()}; }
+// ---- criar ou editar sorteio: nome, descrição, quantidade de números e valores totalmente editáveis
+function tierRow(q,v){ return `<div class="tierRow"><div><label>Quantidade de números</label><input class="edq" type="number" min="1" value="${q||""}"></div><div><label>Valor (R$)</label><input class="edv" inputmode="decimal" value="${v||""}" placeholder="10,00"></div><button type="button" class="btn alt" data-x="rm">✖</button></div>`; }
+function rfEditor(r,v,err){
+  const isNew=!r, locked=r&&r.orders.some(o=>o.st!=="cancel");
+  v=v||(r?{t:r.title,d:r.desc,n:r.n,s:r.scope,tiers:r.tiers.map(t=>({q:t.q,v:(t.v/100).toFixed(2).replace(".",",")}))}:{t:"",d:"",n:500,s:"sold",tiers:[{q:1,v:""}]});
+  showModal(isNew?"➕ Novo sorteio":"✏️ Editar sorteio",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">⚠️ ${err}</p>`:""}
+    <label>Nome do sorteio</label><input id="edT" maxlength="60" value="${esc(v.t||"")}" placeholder="Ex.: Rifa da cesta de Natal">
+    <label style="margin-top:8px">Descrição ou valor do prêmio</label><input id="edD" maxlength="120" value="${esc(v.d||"")}" placeholder="Ex.: Cesta + R$ 500,00">
+    <label style="margin-top:8px">Quantidade de números (300 a 10.000)</label><input id="edN" type="number" min="300" max="10000" value="${esc(v.n)}" ${locked?"disabled":""}>
+    ${locked?'<small class="empty">Já há números vendidos ou reservados; a quantidade de números não pode mais mudar.</small>':""}
+    <label style="margin-top:8px">O sorteio vale para</label><select id="edS"><option value="sold" ${v.s==="sold"?"selected":""}>Só números vendidos e pagos</option><option value="all" ${v.s==="all"?"selected":""}>Todos os números (pode não ter ganhador)</option></select>
+    <h3 style="margin:14px 0 0">Valores</h3><small class="empty">Ex.: 1 número por R$ 10,00 e 5 números por R$ 20,00. O sistema cobra a combinação mais barata.</small>
+    <div id="edTiers">${v.tiers.map(t=>tierRow(t.q,t.v)).join("")}</div>
+    <button type="button" class="btn alt" data-x="add" style="margin-top:10px">➕ Outro valor</button>
+    ${!isNew&&r.orders.some(o=>o.st==="pend")?'<p class="empty">Pedidos que já estão aguardando pagamento mantêm o valor que foi combinado.</p>':""}</div>`,
+    ()=>{ const vals={t:$("edT").value,d:$("edD").value,n:$("edN").value,s:$("edS").value,tiers:[...document.querySelectorAll("#edTiers .tierRow")].map(x=>({q:x.querySelector(".edq").value,v:x.querySelector(".edv").value}))};
+      const e=rfSaveEdit(r,vals,locked); if(e) rfEditor(r,vals,e); },isNew?"Criar sorteio":"Salvar");
+}
+$("mM").addEventListener("click",e=>{ const b=e.target.closest("button[data-x]"); if(!b) return;
+  if(b.dataset.x==="add") $("edTiers").insertAdjacentHTML("beforeend",tierRow("",""));
+  if(b.dataset.x==="rm"){ if(document.querySelectorAll("#edTiers .tierRow").length>1) b.closest(".tierRow").remove(); else sndBuzz(); } });
+function rfSaveEdit(r,v,locked){
+  const title=String(v.t||"").trim(); if(!title) return "Dê um nome ao sorteio.";
+  const n=locked?r.n:parseInt(v.n); if(!(n>=300&&n<=10000)) return "A quantidade de números deve ficar entre 300 e 10.000.";
+  const tiers=[], seen=new Set();
+  for(const t of v.tiers){ const q=parseInt(t.q), c=toCents(t.v); if(!String(t.q).trim()&&!String(t.v).trim()) continue;
+    if(!(q>=1&&q<=n)) return "Confira as quantidades dos valores (de 1 até "+n+")."; if(c<=0) return "Confira os valores em R$."; if(seen.has(q)) return "Há dois valores para a mesma quantidade ("+q+")."; seen.add(q); tiers.push({q,v:c}); }
+  if(!tiers.length) return "Informe pelo menos um valor.";
+  tiers.sort((a,b)=>a.q-b.q);
+  if(r){ Object.assign(r,{title,desc:String(v.d||"").trim(),n,scope:v.s==="all"?"all":"sold",tiers}); rfChanged(r,[]); sndOk(); }
+  else { const nr={id:rnd(6),title,desc:String(v.d||"").trim(),n,tiers,scope:v.s==="all"?"all":"sold",open:true,orders:[],result:null,created:Date.now()}; RF.list.push(nr); rfChanged(nr,[]); sndOk(); }
+  if(!tiers.some(t=>t.q===1)) setTimeout(()=>showModal("Atenção",`Sem um valor para <b>1 número</b>, os jogadores só conseguem comprar quantidades que formem os pacotes (por exemplo, múltiplos de ${tiers[0].q}).`),50);
+  return "";
+}
+// ---- sorteio: depois de feito, não pode ser refeito nem alterado
+function rfDraw(id){
+  const r=RF.list.find(x=>x.id===id); if(!r||r.result) return;
+  const {sold}=rfSets(r); let num;
+  if(r.scope==="sold"){ const pool=[...sold]; if(!pool.length){ showModal("Sem números vendidos","Não há números pagos para sortear."); return; } num=pool[riN(pool.length)]; }
+  else num=1+riN(r.n);
+  r.orders.forEach(o=>{ if(o.st==="pend") o.st="cancel"; });
+  const w=r.orders.find(o=>o.st==="paid"&&o.nums.includes(num));
+  r.result={num,ts:Date.now(),name:w?w.name:"",cid:w?w.cid:"",phys:w?!!w.phys:false,cpf:w?w.cpf:"",none:!w}; r.open=false;
+  RF.anim[r.id]=Date.now()+2600;
+  rfChanged(r,[...new Set(r.orders.map(o=>o.cid).filter(Boolean))]);
+  sndSpin(2.4);
+  setTimeout(()=>{ rfRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+num+(w?". Ganhador: "+w.name:". Sem ganhador")),400); if(w) setTimeout(sndWin,900); },2600);
+}
+// ---- tela
+function rfBuyers(r){ const by=new Map(); r.orders.filter(o=>o.st==="paid").forEach(o=>{ const k=(o.cpf||"")+"|"+nk(o.name); const b=by.get(k)||{name:o.name,cpf:o.cpf,tel:"",nums:[],c:0,phys:false,ts:0,oids:[]}; b.nums.push(...o.nums); b.c+=o.c; b.oids.push(o.oid); b.ts=Math.max(b.ts,o.pts||o.ts); if(o.tel&&!b.tel) b.tel=o.tel; if(o.phys) b.phys=true; by.set(k,b); }); return [...by.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")); }
+function rfGrid(r){
+  const pg=RF.pg[r.id]||1, pages=Math.ceil(r.n/RFPAGE), occ=rfOcc(r);
+  const opt=Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===pg?"selected":""}>${i*RFPAGE+1}–${Math.min(r.n,(i+1)*RFPAGE)}</option>`).join("");
+  let cells=""; for(let i=(pg-1)*RFPAGE+1;i<=Math.min(r.n,pg*RFPAGE);i++){ const o=occ.get(i); cells+=`<button class="nb ${!o?"":o.st==="paid"?"sold":"res"}" data-n="${i}" data-rf="${r.id}">${i}</button>`; }
+  return `<div style="margin-top:8px"><select class="pgsel" data-rf="${r.id}">${opt}</select></div><div class="ngrid">${cells}</div><p class="empty">Vermelho: vendido · Laranja: aguardando pagamento · toque num número para ver o comprador</p>`;
+}
+function rfCard(r){
+  const {sold,res}=rfSets(r), avail=r.n-sold.size-res.size, pend=r.orders.filter(o=>o.st==="pend"), total=r.orders.filter(o=>o.st==="paid").reduce((a,o)=>a+o.c,0);
+  const spin=RF.anim[r.id]&&RF.anim[r.id]>Date.now(), d=r.result, buyers=rfBuyers(r);
+  const chip=d?'<span class="chip ok">Sorteado</span>':r.open?'<span class="chip ok">Vendas abertas</span>':'<span class="chip off">Vendas fechadas</span>';
+  const tiers=r.tiers.map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
+  const resTxt=d&&!spin?`<div class="banner good">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":`Ganhador: <b>${d.name}</b>${d.cpf?" · CPF "+fmtCpf(d.cpf):""}${d.phys?" (venda física)":""}`}</div>`:"";
+  const btns=d?"":`<button class="btn" data-a="draw" data-rf="${r.id}">🎲 Sortear</button> <button class="btn alt" data-a="edit" data-rf="${r.id}">✏️ Editar valores</button> <button class="btn alt" data-a="phys" data-rf="${r.id}">🏪 Venda física</button> <button class="btn alt" data-a="tog" data-rf="${r.id}">${r.open?"🔒 Fechar vendas":"🔓 Abrir vendas"}</button>`+(r.orders.length?"":` <button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir</button>`);
+  return `<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div>
+    <div><h2 style="margin:0">${esc(r.title)}</h2><div class="empty">${esc(r.desc||"")}</div><div style="margin-top:6px">${chip} <span class="chip">${r.n} números</span> <span class="chip">${r.scope==="sold"?"vale só para vendidos":"vale para todos"}</span></div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>
+    ${salesBar(r.n,sold.size,res.size)}
+    <div style="margin-top:8px;font-weight:700;text-align:center">Vendidos: ${sold.size} · Aguardando: ${res.size} · Livres: ${avail} de ${r.n} · Arrecadado: ${brl(total)}</div>${resTxt}
+    <div class="confbtns">${btns}</div>
+    ${pend.length?`<h3 style="margin:14px 0 4px">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b>${o.phys?" (manual)":""} quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="rco" data-rf="${r.id}" data-oid="${o.oid}">🧾</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
+    <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map((b,i)=>`<div class="ord"><span style="flex:1;min-width:200px"><b>${b.name}</b>${b.tel?" · 📞 "+fmtTel(b.tel):""} · ${b.cpf?"CPF "+fmtCpf(b.cpf):"sem CPF"} · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 manual":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.slice().sort((x,y)=>x-y).join(", ")}</div></span><button class="btn alt" data-a="rcb" data-rf="${r.id}" data-i="${i}">🧾 Comprovante</button></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
+    <details class="rfd" data-rf="${r.id}" data-k="g" style="margin-top:8px" ${RF.op[r.id]?"open":""}><summary class="empty">🔢 Cartela de números</summary>${RF.op[r.id]?rfGrid(r):""}</details></div>`;
+}
+function rfRender(){
+  if($("vHost").classList.contains("hide")) return;
+  $("rfNotes").innerHTML=RF.notes.slice(-6).reverse().map(n=>`<div class="banner">🔔 ${hhmm(n.t)} · ${n.x}</div>`).join("")+(RF.notes.length?'<button class="btn alt" id="rfNotesClr" style="margin-top:8px;padding:6px 12px;font-size:.9rem">Limpar avisos</button>':"");
+  const a=document.activeElement; if(a&&$("rfList").contains(a)&&/INPUT|SELECT/.test(a.tagName)) return;
+  $("rfList").innerHTML=RF.list.slice().sort((x,y)=>y.created-x.created).map(rfCard).join("")||'<div class="card"><p class="empty" style="margin:0">Nenhum sorteio criado ainda. Toque em “Novo sorteio”.</p></div>';
+}
+$("rfList").addEventListener("click",e=>{
+  const nb=e.target.closest(".nb");
+  if(nb){ const r=RF.list.find(x=>x.id===nb.dataset.rf), n=+nb.dataset.n, o=r&&rfOcc(r).get(n);
+    showModal("Número "+n,o?`<div style="text-align:left;line-height:1.7"><b>Comprador:</b> ${o.name}<br><b>CPF:</b> ${o.cpf?fmtCpf(o.cpf):"não informado"}<br><b>Situação:</b> ${o.st==="paid"?"✅ pago"+(o.phys?" (venda física)":""):"⏳ aguardando pagamento"}<br><b>Valor do pedido:</b> ${brl(o.c)} (${o.nums.length} número(s))${o.tel?"<br><b>Telefone:</b> "+fmtTel(o.tel):""}</div><button type="button" class="btn" style="margin-top:10px" onclick="rcShow(rcOrder(RF.list.find(x=>x.id==='${r.id}'),RF.list.find(x=>x.id==='${r.id}').orders.find(x=>x.oid==='${o.oid}')))">🧾 Ver comprovante</button>`:"Este número está <b>livre</b>."); return; }
+  const b=e.target.closest("button[data-a]"); if(!b) return;
+  const r=RF.list.find(x=>x.id===b.dataset.rf); if(!r) return; const a=b.dataset.a;
+  if(a==="pay"){ rfPay(r,b.dataset.oid); const o=r.orders.find(x=>x.oid===b.dataset.oid); if(o&&o.st==="paid"&&o.phys) rcShow(rcOrder(r,o),"✅ Pagamento confirmado"); }
+  else if(a==="rco"){ const o=r.orders.find(x=>x.oid===b.dataset.oid); if(o) rcShow(rcOrder(r,o)); }
+  else if(a==="rcb"){ const bu=rfBuyers(r)[+b.dataset.i]; if(bu) rcShow(rcBuyer(r,bu)); }
+  else if(a==="cx") rfCancelOrder(r,b.dataset.oid);
+  else if(a==="phys") rfPhysForm(r);
+  else if(a==="edit") rfEditor(r);
+  else if(a==="tog"){ r.open=!r.open; rfChanged(r,[]); }
+  else if(a==="del") showModal("Excluir sorteio?",`<b>${esc(r.title)}</b> será apagado.`,()=>{ RF.list=RF.list.filter(x=>x.id!==r.id); hPub("rf/"+r.id,{id:r.id,del:1,ts:Date.now()}); rfSave(); rfRender(); },"Sim, excluir");
+  else if(a==="draw"){ const pend=r.orders.filter(o=>o.st==="pend").length;
+    showModal("🎲 Sortear agora?",`<b>${esc(r.title)}</b><br><br>⚠️ Depois de sorteado, o resultado <b>não poderá ser refeito nem alterado</b>.<br>${pend?`<br>${pend} pedido(s) aguardando pagamento ficam de fora e serão cancelados.<br>`:""}<br>${r.scope==="sold"?"Vale só para números já pagos.":"Vale para todos os números; pode não haver ganhador."}`,()=>rfDraw(r.id),"Sim, sortear"); }
+});
+$("rfList").addEventListener("change",e=>{ if(e.target.classList.contains("pgsel")){ RF.pg[e.target.dataset.rf]=+e.target.value; e.target.blur(); rfRender(); } });
+$("rfList").addEventListener("toggle",e=>{ const d=e.target; if(!d.classList||!d.classList.contains("rfd")) return; const k=d.dataset.k==="g"?d.dataset.rf:"b"+d.dataset.rf; if(!!RF.op[k]!==d.open){ RF.op[k]=d.open; rfRender(); } },true);
+$("rfNotes").addEventListener("click",e=>{ if(e.target.id==="rfNotesClr"){ RF.notes=[]; rfSave(); rfRender(); } });
+$("rfNewBtn").onclick=()=>rfEditor(null);
+// ---- sala
+function hUI(){ $("hCode").value=H.code; $("hServer").value=H.server; $("hOn").textContent=H.on?"Desligar sala":"Ligar sala"; $("hNew").disabled=H.on; $("hServer").disabled=H.on; }
+function playerLink(){ let base=($("hLink").value.trim()||"").split("?")[0]; if(!base) return ""; let u=base+"?sala="+H.code; if(H.fp) u+="&k="+H.fp; if(H.server!==DEFAULT_SRV) u+="&servidor="+encodeURIComponent(H.server); return u; }
+async function needLink(){ await ensureKey(); const l=playerLink(); if(!l) showModal("Falta o endereço","Cole o endereço desta página na internet (por exemplo, o link do GitHub Pages)."); return l; }
+$("hWa").onclick=async()=>{ const l=await needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🍀 Número da sorte! Toque para entrar e escolher seus números: "+l),"_blank"); };
+$("hCopy").onclick=async()=>{ const l=await needLink(); if(!l) return; try{ navigator.clipboard.writeText(l); }catch(e){} hSt("Link copiado: "+l); };
+$("hOn").onclick=async()=>{
+  if(H.on){ H.on=false; if(H.mq){ H.mq.close(); H.mq=null; } hSave(); hUI(); hSt("Sala desligada."); return; }
+  H.server=($("hServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
+  if(!isMq(H.server)){ showModal("Servidor inválido","Use um servidor que comece com wss://"); return; }
+  hSt("🟡 Ligando a sala…"); await ensureKey(); H.on=true; hSave(); hUI(); hConnect();
+};
+$("hNew").onclick=()=>{ if(H.on) return; showModal("Novo código?","Os jogadores precisarão de um link novo. Os sorteios continuam.",()=>{ H.code=newCode(); H.kp=null; H.sk=null; H.fp=""; privKey=null; H.players={}; H.rej=[]; hSave(); hUI(); renderPlayers(); hSt("Novo código gerado: "+H.code); },"Gerar novo código"); };
+document.querySelector("#vHost").addEventListener("input",e=>{
+  if(!["hPix","hPixName","hPixCity","hLink"].includes(e.target.id)) return;
+  H.pix={k:$("hPix").value.trim(),n:$("hPixName").value.trim(),c:$("hPixCity").value.trim()}; H.link=$("hLink").value.trim(); hSave(); pubState();
+});
+// a cada 60 s o apresentador publica tudo de novo, assinado: se alguém sobrescrever algo no servidor, se corrige sozinho
+setInterval(()=>{ if(hLive()){ pubState(); rfPublishAll(); } },60000);
+// ---- backup: guarda sorteios, vendas e chaves num arquivo
+$("hBk").onclick=()=>{
+  const data={v:1,app:"sorte",ts:Date.now(),H:{server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej},RF:{list:RF.list,seen:[...RF.seen],rsp:RF.rsp,notes:RF.notes}};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), a=document.createElement("a");
+  a.href=url; a.download="backup-numero-da-sorte-"+new Date().toISOString().slice(0,10)+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
+  showModal("💾 Backup salvo","Guarde este arquivo em lugar seguro e <b>não envie para ninguém</b>: ele tem os CPFs, telefones e a chave de segurança da sala.");
+};
+$("hRs").onclick=()=>$("hRsF").click();
+$("hRsF").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(x){ showModal("Arquivo inválido","Este arquivo não é um backup do Número da sorte."); return; }
+  if(!d||d.app!=="sorte"||!d.H||!d.RF){ showModal("Arquivo inválido","Este arquivo não é um backup do Número da sorte."); return; }
+  showModal("📂 Restaurar backup?",`Backup de ${new Date(d.ts).toLocaleString("pt-BR")} com ${d.RF.list.length} sorteio(s).<br><br>⚠️ Os dados atuais deste aparelho serão substituídos.`,()=>{
+    if(H.mq){ H.mq.close(); H.mq=null; }
+    Object.assign(H,d.H,{on:false,mq:null,stT:null,last:""}); RF.list=d.RF.list||[]; RF.seen=new Set(d.RF.seen||[]); RF.rsp=d.RF.rsp||{}; RF.notes=d.RF.notes||[];
+    privKey=null; hSave(); rfSave();
+    $("hPix").value=H.pix.k||""; $("hPixName").value=H.pix.n||""; $("hPixCity").value=H.pix.c||""; $("hLink").value=H.link||"";
+    hUI(); renderPlayers(); rfRender(); hSt("Backup restaurado. Toque em Ligar sala.");
+  },"Restaurar");
+};
+function hStart(){
+  if(H.started){ rfRender(); return; } H.started=true;
+  if(!H.link&&/^https?:/.test(location.protocol)) H.link=location.origin+location.pathname;
+  $("hPix").value=H.pix.k||""; $("hPixName").value=H.pix.n||""; $("hPixCity").value=H.pix.c||""; $("hLink").value=H.link||"";
+  hUI(); renderPlayers(); rfRender();
+  if(H.on){ hSt("🟡 Religando a sala…"); ensureKey().then(hConnect); }
+}
+
+</script>
+<script>
+// ===================== JOGADOR =====================
+const PK="sorte_player_v1";
+let S={psk:null,spk:null,hfp:"",trust:{},name:"",cpf:"",tel:"",adult:false,room:"",server:DEFAULT_SRV,cid:"",joined:false,linkK:"",hostKey:null,x:"",xf:"",pix:null,rejShown:""};
+try{ const d=JSON.parse(localStorage.getItem(PK)||"null"); if(d) S={...S,...d}; }catch(e){}
+if(!S.cid) S.cid=rnd(10);
+let mq=null, pStarted=false;
+function pSave(){ try{ localStorage.setItem(PK,JSON.stringify(S)); }catch(e){} }
+function setConn(t){ $("conn").textContent=t; }
+$("sCpf").oninput=()=>{ $("sCpf").value=fmtCpf($("sCpf").value); };
+const pTopic=k=>"sorte/"+S.room.toLowerCase()+"/"+k;
+async function pKey(){ if(!S.psk){ S.psk=await genSign(); pSave(); } return S.psk; } // chave de assinatura do jogador (fica só neste aparelho)
+async function post(msg,key){ if(!mq||!mq.ready) throw new Error("offline"); const k=await pKey(); mq.pub(pTopic(key),await signed({...msg,cid:S.cid},k.priv),true); return {ok:true}; }
+async function pubJoin(){ try{ if(!mq||!mq.ready) return; const k=await pKey(); mq.pub(pTopic("j/"+S.cid),await signed({n:S.name,x:S.xf?S.x:"",ts:Date.now(),cid:S.cid,ppk:{kty:"EC",crv:"P-256",x:k.pub.x,y:k.pub.y}},k.priv),true); }catch(e){} }
+async function encCpf(){
+  try{
+    if(!S.cpf||!S.hostKey||!S.joined) return;
+    const f=S.hfp; if(!f) return; // só criptografa para um apresentador já conferido
+    if(S.xf===f&&S.x) return;
+    const key=await crypto.subtle.importKey("jwk",S.hostKey,{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
+    const ct=await crypto.subtle.encrypt({name:"RSA-OAEP"},key,new TextEncoder().encode(JSON.stringify({c:S.cpf,t:S.tel})));
+    S.x=btoa(String.fromCharCode(...new Uint8Array(ct))); S.xf=f; pSave(); pubJoin();
+  }catch(e){}
+}
+let pendRaw={};
+async function onStateRaw(raw){
+  let w,inner; try{ w=JSON.parse(raw); inner=JSON.parse(w.p); }catch(e){ return; }
+  if(!inner||inner.t!=="s"||!inner.pk||!inner.spk) return;
+  const f=await roomFp(inner.pk,inner.spk), want=S.linkK||S.trust[S.room];
+  if(want&&want!==f){ setConn(S.spk?"🟢 Conectado à sala "+S.room+" como "+S.name+" · 🛡️ mensagem falsa bloqueada":"⚠️ A sala não confere com o seu link. Aguarde um instante; se continuar, peça o link novo ao apresentador."); return; }
+  const m=await verified(w,inner.spk); if(!m) return;
+  setConn("🟢 Conectado à sala "+S.room+" como "+S.name);
+  if(S.stTs&&m.ts<S.stTs) return; S.stTs=m.ts;
+  if(!want){ S.trust[S.room]=f; } // sem link: confia na primeira sala conferida e bloqueia trocas depois
+  const fresh=!sameKey(S.spk,inner.spk); S.spk=inner.spk; S.hfp=f;
+  onState(m);
+  if(fresh){ const pr=pendRaw; pendRaw={}; for(const tp in pr) handleSigned(tp,pr[tp]); }
+}
+async function handleSigned(tp,raw){
+  if(!raw) return;
+  if(!S.spk){ pendRaw[tp]=raw; return; }
+  const m=await verified(raw,S.spk); if(!m) return; // sem a assinatura do apresentador: descartado
+  if(tp.indexOf("/rm/")>0&&m.cid!==S.cid) return;
+  rfOnMsg(tp,JSON.stringify(m));
+}
+function onState(m){
+  if(!m||m.t!=="s") return;
+  S.pix=m.pix||null;
+  if(m.pk&&JSON.stringify(m.pk)!==JSON.stringify(S.hostKey)){ S.hostKey=m.pk; S.x=""; S.xf=""; }
+  if((m.rej||[]).some(r=>r.c===S.cid&&r.k===nk(S.name))){ nameTaken(); return; }
+  pSave(); encCpf(); rfcRender();
+}
+function nameTaken(){
+  const n=S.name; S.joined=false; if(mq){ mq.close(); mq=null; } pSave(); setConn("🟡 Escolha outro nome para entrar."); rfcRender();
+  showModal("Nome em uso",`Já existe um jogador com o nome <b>${esc(n)}</b> nesta sala. Digite seu nome com um sobrenome (por exemplo: <b>${esc(n)} Silva</b>) e toque em Entrar de novo.`);
+}
+function pConnect(){
+  if(mq){ mq.close(); mq=null; }
+  RFC.list={}; RFC.mine={rf:{},rsp:{}}; RFC.loaded=false; RFC.mineTs=0; pendRaw={}; S.spk=null; S.stTs=0;
+  setConn("🟡 Conectando…");
+  const st=pTopic("s"), rmt=pTopic("rm/"+S.cid);
+  mq=MqClient(S.server,(tp,p)=>{
+    if(tp===st){ onStateRaw(p); }
+    else if(tp===rmt||tp.indexOf("/rf/")>0){ handleSigned(tp,p); }
+  },ok=>{ setConn(ok?"🟢 Conectado à sala "+S.room+" como "+S.name:"🟡 Sem conexão com a sala. Tentando reconectar…"); if(ok) pubJoin(); });
+  mq.sub(st); mq.sub(pTopic("rf/#")); mq.sub(rmt);
+}
+function join(){
+  const name=$("sName").value.trim().replace(/\s+/g," "), room=$("sRoom").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), cpf=cpfDigits($("sCpf").value);
+  if(!name||!room){ showModal("Falta algo","Digite seu nome e o código da sala."); return; }
+  if(!cpfOk(cpf)){ showModal("CPF inválido","Confira o CPF digitado. São 11 números."); return; }
+  if(!telOk($("sTel").value)){ showModal("Telefone inválido","Digite seu telefone com DDD, por exemplo (11) 99999-9999."); return; }
+  if(!$("sAdult").checked){ showModal("Confirme a idade","Marque a caixa 🔞 para confirmar que você tem 18 anos ou mais."); return; }
+  ac();
+  if(S.room!==room){ S.hostKey=null; S.x=""; S.xf=""; S.hfp=""; }
+  if(S.linkRoom!==room) S.linkK=""; // a chave do link só vale para a sala do link
+  if(S.tel!==telDigits($("sTel").value)||S.cpf!==cpf){ S.x=""; S.xf=""; }
+  S.name=name; S.room=room; S.cpf=cpf; S.tel=telDigits($("sTel").value); S.adult=true; S.server=($("sServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,""); S.joined=true;
+  if(!isMq(S.server)){ showModal("Servidor inválido","Use um servidor que comece com wss://"); return; }
+  pSave(); pConnect(); rfcRender();
+}
+$("joinBtn").onclick=join;
+// ---------- sorteios
+const RFC={list:{},mine:{rf:{},rsp:{}},loaded:false,buy:{},qty:{},mode:{},sel:{},txt:{},pg:{},wait:{},anim:{},msg:{},dirty:false};
+let rfWon=new Set(); try{ rfWon=new Set(JSON.parse(localStorage.getItem("sorte_won")||"[]")); }catch(e){}
+function rfWonAdd(k){ rfWon.add(k); try{ localStorage.setItem("sorte_won",JSON.stringify([...rfWon].slice(-100))); }catch(e){} }
+function rfcMineSets(r){ const m=(RFC.mine.rf||{})[r.id]||{}, c=new Set(m.m||[]), p=new Set(); (m.p||[]).forEach(o=>o.n.forEach(x=>p.add(x))); return {c,p,pend:m.p||[]}; }
+function rfcFree(r){ const {c,p}=rfcMineSets(r), a=[]; for(let i=1;i<=r.n;i++) if(!r._s.has(i)&&!r._r.has(i)&&!c.has(i)&&!p.has(i)) a.push(i); return a; }
+function rfcRand(id){ const r=RFC.list[id]; if(!r) return; const q=RFC.qty[id]||1, a=rfcFree(r), n=Math.min(q,a.length), out=new Set(); for(let i=0;i<n;i++){ const k=i+riN(a.length-i); [a[i],a[k]]=[a[k],a[i]]; out.add(a[i]); } RFC.sel[id]=out; }
+function rfcCard(r){
+  const {c,p,pend}=rfcMineSets(r), sel=RFC.sel[r.id]||new Set(), q=RFC.qty[r.id]||1, d=r.dr;
+  const avail=r.n-r._s.size-r._r.size, spin=RFC.anim[r.id]&&RFC.anim[r.id]>Date.now();
+  const tiers=r.tiers.map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
+  let h=`<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div><div><h2 style="margin:0">${esc(r.t)}</h2><div class="empty">${esc(r.d||"")}</div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>`;
+  h+=salesBar(r.n,r._s.size,r._r.size)+`<div style="margin-top:8px;font-weight:700;text-align:center">Disponíveis: ${avail} de ${r.n}</div>`;
+  if(RFC.msg[r.id]) h+=`<div class="banner ${/^✅/.test(RFC.msg[r.id])?"good":"warn"}">${RFC.msg[r.id]}</div>`;
+  if(c.size) h+=`<div class="banner good">✅ Seus números (${c.size}): <span style="font-weight:400">${[...c].sort((a,b)=>a-b).join(", ")}</span><div><button class="btn alt" style="margin-top:8px" data-a="rcm" data-id="${r.id}">🧾 Meu comprovante</button></div></div>`;
+  if(d&&!spin){ const mine=d.wc&&d.wc===S.cid; h+=`<div class="banner ${mine?"good":""}">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(d.w)+"</b>"}${mine?" 🎉 É você!":""}</div>`; }
+  pend.forEach(o=>{
+    const code=S.pix&&S.pix.k?pixPayload(S.pix.k,S.pix.n||"SORTEIO",S.pix.c||"BRASIL",o.c/100,"S"+o.o):"";
+    h+=`<div class="pay"><b>⏳ Aguardando pagamento: ${o.n.length} número(s) · ${brl(o.c)}</b>
+      <div class="empty" style="margin:6px 0">Números reservados para você: ${o.n.slice(0,40).join(", ")}${o.n.length>40?"…":""}. Pague com o PIX e aguarde o apresentador confirmar.</div>
+      ${code?`<div class="qr" id="qrr-${o.o}"></div><textarea readonly id="ccr-${o.o}">${code}</textarea>`:'<div class="banner warn">O apresentador ainda não configurou o PIX.</div>'}
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${code?`<button class="btn" data-a="copy" data-o="${o.o}">Copiar PIX copia e cola</button>`:""}<button class="btn alt" data-a="rcp" data-id="${r.id}" data-o="${o.o}">🧾 Comprovante da reserva</button><button class="btn alt" data-a="cx" data-id="${r.id}" data-o="${o.o}">Cancelar reserva</button></div></div>`;
+  });
+  if(d) return h+"</div>";
+  if(!r.open) return h+'<p class="empty" style="text-align:center">As vendas deste sorteio estão encerradas.</p></div>';
+  if(!RFC.buy[r.id]) return h+`<div style="text-align:center"><button class="btn big" style="margin-top:12px" data-a="buy" data-id="${r.id}">🛒 Comprar números</button></div></div>`;
+  const maxQ=Math.max(1,Math.min(2000,avail)), pr=priceFor(r.tiers,q), mode=RFC.mode[r.id]||"", waiting=Object.values(RFC.wait).some(w=>w.rf===r.id&&!w.done);
+  h+=`<div class="pay" style="border-color:var(--G)"><b>🛒 Comprar números</b>
+    <label style="margin-top:8px">Quantos números você quer?</label>
+    <input type="number" min="1" max="${maxQ}" value="${q}" data-a="qty" data-id="${r.id}">
+    <div class="empty" id="pl-${r.id}" style="margin-top:6px">${pr?`${q} número(s) = <b>${brl(pr.cents)}</b> (${partsTxt(r.tiers,pr)})`:"⚠️ Essa quantidade não pode ser comprada com os valores deste sorteio."}</div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ${mode==="manual"?"":"alt"}" data-a="mm" data-m="manual" data-id="${r.id}">✋ Escolher manualmente</button><button class="btn ${mode==="rand"?"":"alt"}" data-a="mm" data-m="rand" data-id="${r.id}">🎲 Aleatório</button></div>`;
+  if(mode==="manual"){
+    const pg=RFC.pg[r.id]||1, pages=Math.ceil(r.n/RFPAGE);
+    const opt=Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===pg?"selected":""}>${i*RFPAGE+1}–${Math.min(r.n,(i+1)*RFPAGE)}</option>`).join("");
+    let cells=""; for(let i=(pg-1)*RFPAGE+1;i<=Math.min(r.n,pg*RFPAGE);i++){ const k=c.has(i)?"mine":p.has(i)?"minep":r._s.has(i)?"sold":r._r.has(i)?"res":sel.has(i)?"sel":""; cells+=`<button class="nb ${k}" data-n="${i}" data-id="${r.id}">${i}</button>`; }
+    h+=`<div class="row" style="margin-top:10px"><div><label>Ou digite os números (ex.: 34,12,100 ou 10-20)</label><input data-a="txt" data-id="${r.id}" value="${esc(RFC.txt[r.id]||"")}" inputmode="numeric"></div><button class="btn alt" data-a="addn" data-id="${r.id}">Adicionar</button></div>
+      <div style="margin-top:10px"><select class="pgsel" data-id="${r.id}">${opt}</select></div><div class="ngrid">${cells}</div>
+      <p class="empty">Dourado: sua escolha · Vermelho: vendido · Laranja: reservado por outra pessoa (indisponível) · Verde: seus números</p>`;
+  }
+  if(mode==="rand") h+=`<div class="banner" style="margin-top:10px">🎲 Números sorteados para você: <span style="font-weight:400">${[...sel].sort((a,b)=>a-b).join(", ")||"—"}</span></div><button class="btn alt" style="margin-top:8px" data-a="rr" data-id="${r.id}">🎲 Sortear outros números</button>`;
+  if(mode) h+=`<div style="margin-top:12px;font-weight:700">${sel.size}/${q} escolhidos</div><button class="btn big" style="margin-top:8px;background:var(--R);color:#fff" data-a="fin" data-id="${r.id}" ${sel.size===q&&pr&&!waiting?"":"disabled"}>${waiting?"⏳ Reservando…":"Finalizar e pagar"+(pr?" · "+brl(pr.cents):"")}</button>`;
+  return h+"</div></div>";
+}
+function rfcRender(){
+  const el=$("rfcList"); if(!el||$("vPlayer").classList.contains("hide")) return;
+  const a=document.activeElement; if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)){ RFC.dirty=true; return; }
+  RFC.dirty=false;
+  if(!S.joined){ el.innerHTML=""; return; }
+  const list=Object.values(RFC.list).sort((x,y)=>(y.ct||0)-(x.ct||0));
+  el.innerHTML=list.map(rfcCard).join("")||'<div class="card"><p class="empty" style="margin:0">Nenhum sorteio disponível por enquanto.</p></div>';
+  list.forEach(r=>(((RFC.mine.rf||{})[r.id]||{}).p||[]).forEach(o=>{ const q=$("qrr-"+o.o); if(!q) return; if(window.QRCode&&S.pix&&S.pix.k){ try{ new QRCode(q,{text:pixPayload(S.pix.k,S.pix.n||"SORTEIO",S.pix.c||"BRASIL",o.c/100,"S"+o.o),width:170,height:170}); }catch(e){ q.remove(); } } else q.remove(); }));
+}
+function rfcWin(m){
+  ovMode="win"; $("winBig").innerHTML="PARABÉNS!<br>VOCÊ GANHOU!"; $("winSub").innerHTML=`${esc(m.t)}<br>Número sorteado: <b>${m.dr.num}</b>`;
+  $("winOv").classList.remove("hide"); fireworks(true); sndWin(); setTimeout(()=>say("Parabéns! Você ganhou o sorteio!"),1300);
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200,100,400]); }catch(e){}
+}
+function rfOnMsg(tp,p){
+  if(tp.indexOf("/rm/")>0){ try{ rfcMine(JSON.parse(p)); }catch(e){} return; }
+  const id=tp.split("/").pop();
+  let m; try{ m=JSON.parse(p); }catch(e){ return; }
+  const old=RFC.list[id]; if(old&&m.ts<old.ts) return;
+  if(m.del){ delete RFC.list[id]; rfcRender(); return; }
+  m._s=bsDec(m.sold,m.n); m._r=bsDec(m.res,m.n); RFC.list[id]=m;
+  if(m.dr){
+    const key=id+"|"+m.dr.ts, mine=m.dr.wc&&m.dr.wc===S.cid;
+    if(old&&!old.dr){ // o sorteio aconteceu agora: globo girando e depois o número
+      RFC.anim[id]=Date.now()+2600; sndSpin(2.4); { const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); } rfcRender();
+      setTimeout(()=>{ const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); RFC.buy[id]=false; rfcRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+m.dr.num),400); if(mine){ rfWonAdd(key); setTimeout(()=>rfcWin(m),1200); } else if(rfcMineSets(m).c.size) setTimeout(sndLose,1000); },2600);
+    }else if(mine&&!rfWon.has(key)){ rfWonAdd(key); setTimeout(()=>rfcWin(m),600); }
+  }
+  const sel=RFC.sel[id];
+  if(sel&&!m.dr){ const lost=[...sel].filter(x=>m._s.has(x)||m._r.has(x)); if(lost.length){ lost.forEach(x=>sel.delete(x)); RFC.msg[id]="⚠️ Número indisponível: "+lost.join(", ")+". Outra pessoa reservou antes de você."; sndBuzz(); } }
+  rfcRender();
+}
+function rfcMine(m){
+  if(RFC.mineTs&&m.ts<RFC.mineTs) return; RFC.mineTs=m.ts;
+  const prev=RFC.mine.rf||{}, now=m.rf||{};
+  if(RFC.loaded){
+    for(const id in now){ if((now[id].m||[]).length>((prev[id]||{}).m||[]).length){ RFC.msg[id]="✅ Pagamento confirmado! Seus números estão garantidos."; sndCash(); } }
+    for(const id in prev){ (prev[id].p||[]).forEach(o=>{ const still=((now[id]||{}).p||[]).some(x=>x.o===o.o), grew=((now[id]||{}).m||[]).length>((prev[id]||{}).m||[]).length; if(!still&&!grew){ RFC.msg[id]="⚠️ Uma reserva sua foi cancelada e os números voltaram a ficar disponíveis."; sndBuzz(); } }); }
+  }
+  RFC.loaded=true; RFC.mine={rf:now,rsp:m.rsp||{}};
+  for(const rid in (m.rsp||{})){
+    const w=RFC.wait[rid]; if(!w||w.done) continue; w.done=true; const r=m.rsp[rid], id=w.rf;
+    if(r.ok){ RFC.sel[id]=new Set(); RFC.buy[id]=false; RFC.mode[id]="";
+      RFC.msg[id]=`✅ ${r.n.length} número(s) reservado(s) para você. Pague o PIX abaixo e aguarde o apresentador confirmar.`+(r.rep&&r.rep.length?` Alguns números mudaram porque outra pessoa reservou antes: ${r.rep.map(x=>x[0]+" → "+x[1]).join(", ")}.`:""); sndOk(); }
+    else{ RFC.msg[id]="❌ "+esc(r.msg||"Não foi possível reservar."); sndBuzz(); }
+  }
+  rfcRender();
+}
+async function rfcFin(id){
+  const q=RFC.qty[id]||1, sel=[...(RFC.sel[id]||[])];
+  if(sel.length!==q){ RFC.msg[id]="Escolha exatamente "+q+" número(s)."; sndBuzz(); rfcRender(); return; }
+  const rid=rnd(10); RFC.wait[rid]={rf:id,done:false}; RFC.msg[id]="⏳ Reservando seus números…"; rfcRender();
+  try{ await post({t:"q",k:"o",id:rid,rf:id,cid:S.cid,mode:RFC.mode[id]==="rand"?"fill":"pick",q,nums:sel,ts:Date.now()},"rq/"+rid); }
+  catch(e){ delete RFC.wait[rid]; RFC.msg[id]="❌ Sem conexão com o apresentador. Tente de novo."; sndBuzz(); rfcRender(); return; }
+  setTimeout(()=>{ const w=RFC.wait[rid]; if(w&&!w.done){ RFC.msg[id]="⌛ O apresentador ainda não respondeu. Se ele estiver com a sala ligada, a resposta chega em instantes."; rfcRender(); } },20000);
+}
+function rfcSetQty(id,v){ const r=RFC.list[id]; if(!r) return; const max=Math.max(1,Math.min(2000,r.n-r._s.size-r._r.size)); RFC.qty[id]=Math.max(1,Math.min(max,parseInt(v)||1)); }
+$("rfcList").addEventListener("input",e=>{
+  const t=e.target, id=t.dataset.id; if(!id) return;
+  if(t.dataset.a==="txt") RFC.txt[id]=t.value;
+  if(t.dataset.a==="qty"){ const r=RFC.list[id], q=Math.max(1,Math.min(2000,parseInt(t.value)||1)), pr=r&&priceFor(r.tiers,q), el=$("pl-"+id); if(el) el.innerHTML=pr?`${q} número(s) = <b>${brl(pr.cents)}</b> (${partsTxt(r.tiers,pr)})`:"⚠️ Essa quantidade não pode ser comprada com os valores deste sorteio."; }
+});
+$("rfcList").addEventListener("change",e=>{
+  const t=e.target, id=t.dataset.id; if(!id) return;
+  if(t.classList.contains("pgsel")){ RFC.pg[id]=+t.value; t.blur(); rfcRender(); }
+  if(t.dataset.a==="qty"){ rfcSetQty(id,t.value); const sel=RFC.sel[id]||new Set(), q=RFC.qty[id]; if(RFC.mode[id]==="rand") rfcRand(id); else if(sel.size>q) RFC.sel[id]=new Set([...sel].slice(0,q)); setTimeout(rfcRender,300); }
+});
+$("rfcList").addEventListener("focusout",()=>{ setTimeout(()=>{ if(RFC.dirty) rfcRender(); },300); });
+$("rfcList").addEventListener("click",e=>{
+  const nb=e.target.closest(".nb");
+  if(nb){ const id=nb.dataset.id, r=RFC.list[id], n=+nb.dataset.n; if(!r) return; const {c,p}=rfcMineSets(r);
+    if(c.has(n)||p.has(n)) return;
+    if(r._s.has(n)||r._r.has(n)){ RFC.msg[id]="⚠️ Número indisponível: "+n; sndBuzz(); rfcRender(); return; }
+    const sel=RFC.sel[id]=RFC.sel[id]||new Set(), q=RFC.qty[id]||1;
+    if(sel.has(n)){ sel.delete(n); sndTick(); }
+    else if(sel.size>=q){ RFC.msg[id]="⚠️ Você já escolheu os "+q+" números. Aumente a quantidade ou desmarque um número."; sndBuzz(); }
+    else { sel.add(n); RFC.msg[id]=""; sndTick(); }
+    rfcRender(); return; }
+  const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, id=b.dataset.id, r=RFC.list[id];
+  const inp=$("rfcList").querySelector(`input[data-a=qty][data-id="${id}"]`); if(inp&&a!=="copy"&&a!=="cx") rfcSetQty(id,inp.value);
+  if(a==="buy"){ ac(); RFC.buy[id]=true; RFC.qty[id]=RFC.qty[id]||1; RFC.msg[id]=""; sndTick(); rfcRender(); }
+  else if(a==="mm"){ RFC.mode[id]=b.dataset.m; RFC.msg[id]=""; if(b.dataset.m==="rand") rfcRand(id); else { const sel=RFC.sel[id]||new Set(); RFC.sel[id]=new Set([...sel].slice(0,RFC.qty[id]||1)); } sndTick(); rfcRender(); }
+  else if(a==="rr"){ rfcRand(id); sndTick(); rfcRender(); }
+  else if(a==="addn"&&r){
+    const pr=parseNums(RFC.txt[id]||"",r.n), {c,p}=rfcMineSets(r), sel=RFC.sel[id]=RFC.sel[id]||new Set(), q=RFC.qty[id]||1, un=[]; let over=0;
+    pr.nums.forEach(n=>{ if(c.has(n)||p.has(n)||r._s.has(n)||r._r.has(n)) un.push(n); else if(sel.has(n)) {} else if(sel.size<q) sel.add(n); else over++; });
+    const msgs=[]; if(un.length) msgs.push("Número indisponível: "+un.slice(0,20).join(", ")); if(pr.out.length) msgs.push("Número inválido: "+pr.out.slice(0,10).join(", ")); if(over) msgs.push("Só cabem "+q+" número(s); aumente a quantidade");
+    RFC.msg[id]=msgs.length?"⚠️ "+msgs.join(" · "):""; RFC.txt[id]=""; (msgs.length?sndBuzz:sndTick)(); rfcRender();
+  }
+  else if(a==="fin") rfcFin(id);
+  else if(a==="rcm"&&r){ const m=(RFC.mine.rf||{})[id]||{}; rcShow({t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:S.cpf,nums:(m.m||[]).slice(),c:m.mc||0,paid:true,ts:m.mts||Date.now(),code:(id+"-"+S.cid.slice(0,6)).toUpperCase()}); }
+  else if(a==="rcp"&&r){ const o=(((RFC.mine.rf||{})[id]||{}).p||[]).find(x=>x.o===b.dataset.o); if(o) rcShow({t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:S.cpf,nums:o.n.slice(),c:o.c,paid:false,ts:o.ts||Date.now(),code:o.o.toUpperCase()}); }
+  else if(a==="copy"){ const t=$("ccr-"+b.dataset.o); if(t){ t.select(); try{ navigator.clipboard.writeText(t.value); }catch(x){ document.execCommand("copy"); } b.textContent="Copiado ✔"; } }
+  else if(a==="cx"){ const rid=rnd(10); post({t:"q",k:"c",id:rid,rf:id,oid:b.dataset.o,cid:S.cid,ts:Date.now()},"rq/"+rid).catch(()=>{}); RFC.msg[id]="Cancelando a reserva…"; rfcRender(); }
+});
+function pStart(){
+  if(pStarted){ rfcRender(); return; } pStarted=true;
+  $("sName").value=S.name; $("sCpf").value=fmtCpf(S.cpf); $("sTel").value=S.tel?fmtTel(S.tel):""; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server;
+  const qs=(QS.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(qs){ S.linkK=QS.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=QS.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
+    if(S.joined&&S.room!==qs) S.joined=false;
+    if(!S.joined) setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e CPF, confirme a idade e toque em Entrar."); }
+  if(S.joined&&(!cpfOk(S.cpf)||!S.adult||!telOk(S.tel))){ S.joined=false; setConn("🔒 Complete seu cadastro (nome, CPF e telefone) para entrar."); }
+  pSave(); rfcRender();
+  if(S.joined&&S.room) pConnect();
+}
+
+</script>
+<script>
+// ---------- quem está usando: link com ?sala= abre direto como jogador
+const QS=new URLSearchParams(location.search);
+function setRole(r){ const h=r==="h"; $("vHost").classList.toggle("hide",!h); $("vPlayer").classList.toggle("hide",h); $("roleH").classList.toggle("on",h); $("roleP").classList.toggle("on",!h); try{ localStorage.setItem("sorte_role",r); }catch(e){} if(h) hStart(); else pStart(); }
+$("roleP").onclick=()=>setRole("p"); $("roleH").onclick=()=>setRole("h");
+if(QS.get("sala")){ $("roleTabs").classList.add("hide"); setRole("p"); }
+else { let r="p"; try{ r=localStorage.getItem("sorte_role")||"p"; }catch(e){} setRole(r); }
+</script>
+</body>
+</html>
