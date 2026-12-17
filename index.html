@@ -771,7 +771,6 @@ function rfcCard(r){
   const avail=r.n-r._s.size-r._r.size, spin=RFC.anim[r.id]&&RFC.anim[r.id]>Date.now();
   const tiers=r.tiers.slice().sort((a,b)=>a.q-b.q).map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
   let h=`<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div><div><h2 style="margin:0">${esc(r.t)}</h2><div class="empty">${esc(r.d||"")}</div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>`;
-  h+=`<div style="margin-top:10px;font-weight:700">Disponíveis: ${avail} de ${r.n}</div>`;
   if(RFC.msg[r.id]) h+=`<div class="banner ${/^(✅|🎁)/.test(RFC.msg[r.id])?"good":"warn"}">${RFC.msg[r.id]}</div>`;
   if(c.size) h+=`<div class="banner good">✅ Seus números (${c.size}): <span style="font-weight:400">${[...c].sort((a,b)=>a-b).join(", ")}</span></div>`;
   if(d&&!spin){ const mine=d.wc&&d.wc===S.cid; h+=`<div class="banner ${mine?"good":""}" style="margin-top:10px">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(d.w)+"</b>"}${mine?" 🎉 É você!":""}</div>`; }

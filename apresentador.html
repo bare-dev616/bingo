@@ -1106,7 +1106,7 @@ function rfOnRq(m){
   }else{ // aleatório: números que outra pessoa pegou antes são trocados por outros livres
     const good=nums.filter(x=>!occ.has(x)).slice(0,q), gs=new Set(good), bad=nums.filter(x=>occ.has(x)), need=q-good.length, avail=[];
     for(let i=1;i<=r.n;i++) if(!occ.has(i)&&!gs.has(i)) avail.push(i);
-    if(avail.length<need) return fail("Só restam "+(avail.length+good.length)+" números disponíveis.");
+    if(avail.length<need) return fail("Não há números livres suficientes para essa quantidade. Tente uma quantidade menor.");
     const pick=[]; for(let i=0;i<need;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; pick.push(avail[i]); }
     nums=good.concat(pick); bad.forEach((b,i)=>{ if(pick[i]!=null) rep.push([b,pick[i]]); });
   }
@@ -1159,7 +1159,7 @@ function rfPhys(r,v){
   }else{
     const q=Math.min(2000,parseInt(v.q)||0); if(q<1) return "Informe os números ou a quantidade de números aleatórios.";
     const avail=[]; for(let i=1;i<=r.n;i++) if(!occ.has(i)) avail.push(i);
-    if(avail.length<q) return "Só restam "+avail.length+" números disponíveis.";
+    if(avail.length<q) return "Não há números livres suficientes para essa quantidade.";
     for(let i=0;i<q;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; nums.push(avail[i]); }
   }
   if(!nums.length) return "Informe ao menos um número.";
