@@ -113,8 +113,9 @@ body.v-sorte .vb{display:none!important}
 
 <section class="card" id="game" style="display:none">
   <h2>Globo do apresentador</h2>
-  <div class="prize"><small>Prêmio da rodada</small><b id="prize">—</b></div>
+  <div class="prize"><small id="prizeLbl">Prêmio da rodada</small><b id="prize">—</b></div>
   <p class="empty" style="margin:8px 0 0">Vence com: <b id="rule">—</b> · Rodada <span id="round">—</span></p>
+  <p class="empty hide" id="stLine" style="margin:4px 0 0"></p>
   <div class="stage">
     <div class="cur" id="cur"><span class="num">?</span></div>
     <div><b>Bolas sorteadas: <span id="cnt">0</span>/75</b><div class="empty">O globo gira no sistema do apresentador.</div></div>
@@ -454,6 +455,9 @@ function applyState(m){
   else if(rdCh&&S.cards.length){ // nova rodada: as cartelas ficam, só as marcações zeram
     S.cards.forEach(c=>{c.m=[];c.sent=false;c.tries=0;});
     info="Nova rodada! Suas cartelas foram mantidas. Antes do primeiro sorteio, escolha manter os números ou trocar."; }
+  const stCh=!changed&&(m.st|0)!==(S.st|0);
+  if(stCh){ S.cards.forEach(c=>{c.sent=false;c.tries=0;}); const nx=(m.sl||[])[m.st|0]; info=`🏆 Começou a ${(m.st|0)+1}ª etapa${nx?": vence com "+(RULES[nx.w]||"")+(nx.p?" — prêmio "+esc(nx.p):""):""}. As bolas continuam as mesmas.`; }
+  S.st=m.st|0; S.ns=m.ns|0; S.sl=Array.isArray(m.sl)?m.sl.slice(0,6):null;
   const prev=S.drawn.length;
   S.sid=m.sid; S.round=m.round; S.ts=m.ts; S.drawn=m.drawn||[]; S.prize=m.prize||"";
   S.rule=m.rule||"qualquer"; S.paused=!!m.paused; S.bingo=m.bingo||null;
@@ -630,7 +634,7 @@ async function send(c){
   c.sent=true; save(); renderCards();
   if(S.cPend!==S.sid+"|"+S.round+"|"+S.drawn.length){ S.cPend=S.sid+"|"+S.round+"|"+S.drawn.length; celebrate(false); }
   try{
-    const r=await post({t:"b",sid:S.sid,round:S.round,name:S.name,cid:S.cid,card:c.id,nums,balls:S.drawn.length,ts:Date.now()},`b/${S.round}-${c.id}-${S.cid}`);
+    const r=await post({t:"b",sid:S.sid,round:S.round,name:S.name,cid:S.cid,card:c.id,nums,balls:S.drawn.length,st:S.st|0,ts:Date.now()},`b/${S.round}-${S.st|0}-${c.id}-${S.cid}`);
     if(!r.ok) throw new Error(r.status);
     info=`🎉 Sua cartela #${c.id} fechou! O apresentador foi avisado e vai conferir.`;
   }catch(e){
@@ -691,6 +695,8 @@ function renderAll(anim){
   $("joinBtn").textContent=S.joined?"Reentrar":"Entrar na sala";
   if(!on) return;
   $("prize").textContent=S.prize||"—"; $("rule").textContent=RULES[S.rule]||"—"; $("round").textContent=S.round||"—";
+  const sa=S.ns>0&&S.sl; $("prizeLbl").textContent=sa?`Prêmio da ${S.st+1}ª etapa (de ${S.ns})`:"Prêmio da rodada"; $("stLine").classList.toggle("hide",!sa);
+  if(sa) $("stLine").innerHTML="🏆 Etapas: "+S.sl.map((x,i)=>`<span style="${i===S.st?"color:var(--gold);font-weight:700":i<S.st?"text-decoration:line-through":""}">${i+1}ª ${RULES[x.w]||""}${x.p?" — "+esc(x.p):""}</span>`).join(" · ");
   $("cnt").textContent=S.drawn.length;
   $("balls").innerHTML=S.drawn.length?S.drawn.map((n,i)=>ballHTML(n,i==S.drawn.length-1)).join(""):'<span class="empty">Aguardando a primeira bola.</span>';
   showCur(S.drawn[S.drawn.length-1],anim);
@@ -746,6 +752,12 @@ function sndBuzz(){ tone(150,0,.28,"sawtooth",.18); }
 function sndTick(){ tone(1300,0,.03,"square",.07); }
 function sndOk(){ tone(660,0,.1,"triangle",.2); tone(990,.1,.2,"triangle",.2); }
 function sndLose(){ tone(500,0,.2,"triangle",.15,300); tone(300,.22,.35,"triangle",.15,200); }
+
+// ---- prazo de 30 min para pagar a reserva: contagem regressiva na tela
+const RES_MS=30*60*1000;
+function cdTxt(ts){ const l=ts+RES_MS-Date.now(); if(l<=0) return null; const m=Math.floor(l/60000), s=Math.floor(l%60000/1000); return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+setInterval(()=>{ document.querySelectorAll(".cd[data-ts]").forEach(el=>{ const t=cdTxt(+el.dataset.ts);
+  el.textContent=el.dataset.h?(t?"⏰ vence em "+t:"⌛ vencendo…"):(t?"⏰ Pague em até "+t+" — depois disso a reserva é cancelada e os números ficam livres de novo.":"⌛ Prazo encerrado. Se você já pagou, avise o apresentador."); }); },1000);
 // ===================== NÚMERO DA SORTE (jogador) =====================
 ["game","buyBox","cardsBox"].forEach(id=>$(id).classList.add("vb"));
 const RFC={list:{},mine:{rf:{},rsp:{}},loaded:false,buy:{},qty:{},mode:{},sel:{},txt:{},pg:{},wait:{},anim:{},msg:{},dirty:false};
@@ -767,6 +779,7 @@ function rfcCard(r){
     const code=S.pix&&S.pix.k?pixPayload(S.pix.k,S.pix.n||"BINGO",S.pix.c||"BRASIL",o.c/100,"S"+o.o):"";
     h+=`<div class="pay"><b>⏳ Aguardando pagamento: ${o.n.length} número(s) · ${brl(o.c)}</b>
       <div class="empty" style="margin:6px 0">Números reservados para você: ${o.n.slice(0,40).join(", ")}${o.n.length>40?"…":""}. Pague com o PIX e aguarde o apresentador confirmar.</div>
+      ${o.ts?`<div class="cd banner warn" data-ts="${o.ts}" style="margin:6px 0">${cdTxt(o.ts)?"⏰ Pague em até "+cdTxt(o.ts):"⌛ Prazo encerrado."}</div>`:""}
       ${code?`<div class="qr" id="qrr-${o.o}"></div><textarea readonly id="ccr-${o.o}">${code}</textarea>`:'<div class="banner warn">O apresentador ainda não configurou o PIX.</div>'}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${code?`<button class="btn" data-a="copy" data-o="${o.o}">Copiar PIX copia e cola</button>`:""}<button class="btn alt" data-a="cx" data-id="${r.id}" data-o="${o.o}">Cancelar reserva</button></div></div>`;
   });

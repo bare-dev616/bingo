@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo – Telão</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120f30;--panel:#1f1b4d;--line:#38337a;--tx:#f6f3ff;--mut:#a9a3d8;--gold:#ffc83d;--B:#3d8bff;--I:#ff5d73;--N:#f5f5f5;--G:#2fc98e;--O:#ff9f3d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 30% 20%,#2a2470 0%,var(--bg) 60%);color:var(--tx);font-family:Nunito,system-ui,sans-serif;overflow:hidden}
+.big,h1,.lbl b,.cell,.mini,#ovBig{font-family:"Baloo 2",system-ui,sans-serif}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr;gap:1.2vh;padding:1.6vh 1.6vw}
+header{display:flex;align-items:center;gap:2vw;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,4.4vh,60px);color:var(--gold);letter-spacing:.06em;line-height:1}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:.6vh 1.4vw;font-size:clamp(14px,2.2vh,30px);font-weight:700;white-space:nowrap}
+.pill.live{border-color:var(--G)} .pill.pause{border-color:var(--gold);color:var(--gold)} .pill.end{border-color:var(--I);color:var(--I)}
+.prize{margin-left:auto;text-align:right}
+.prize small{display:block;color:var(--mut);font-size:clamp(12px,1.8vh,24px)}
+.prize b{font-family:"Baloo 2";color:var(--gold);font-size:clamp(22px,4vh,56px);line-height:1}
+#stg{font-size:clamp(12px,1.9vh,24px);color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:2vw;min-height:0}
+.left{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;min-height:0}
+.ballBig{width:min(30vw,52vh);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle at 35% 30%,#fff 0 18%,var(--c,#888) 19% 100%);box-shadow:0 2vh 6vh rgba(0,0,0,.5),inset -2vh -2vh 4vh rgba(0,0,0,.28)}
+.ballBig .in{width:62%;aspect-ratio:1;border-radius:50%;background:#fff;display:grid;place-items:center;color:#14123a;text-align:center;line-height:.9}
+.ballBig .l{font-size:min(5vw,8vh);font-weight:800;display:block}
+.ballBig .n{font-size:min(10vw,17vh);font-weight:800;display:block}
+.ballBig.pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.3) rotate(-200deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.count{font-size:clamp(16px,3vh,40px);font-weight:700}
+.last5{display:flex;gap:1vw}
+.mini{width:min(5vw,8vh);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#10102a;font-size:min(2.2vw,3.6vh);box-shadow:inset -.5vh -.5vh 1vh rgba(0,0,0,.25)}
+.board{display:grid;grid-template-columns:auto repeat(15,1fr);grid-template-rows:repeat(5,1fr);gap:.8vh .5vw;min-height:0;align-self:center;height:min(100%,62vw)}
+.lbl{display:grid;place-items:center;font-weight:800;padding:0 .6vw;border-radius:1vh;font-size:min(3.6vw,6vh);color:#10102a}
+.lbl b{line-height:1}
+.cell{display:grid;place-items:center;border-radius:1vh;background:#1a1745;border:1px solid #2c2768;color:#4c4790;font-weight:800;font-size:min(2.1vw,4.4vh);transition:all .4s}
+.cell.on{color:#10102a;border-color:transparent;box-shadow:0 0 1.2vh rgba(255,255,255,.25)}
+.cell.cur{outline:.5vh solid var(--gold);outline-offset:.2vh;animation:blink 1s ease-in-out 4}
+@keyframes blink{50%{transform:scale(1.18)}}
+.B{background:var(--B)!important}.I{background:var(--I)!important}.N{background:var(--N)!important}.G{background:var(--G)!important}.O{background:var(--O)!important}
+#ov{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:rgba(8,6,25,.72);z-index:5;padding:4vw}
+#ov.hide,#start.hide{display:none}
+#ovBig{font-size:min(14vw,22vh);line-height:.95;color:var(--gold);text-shadow:0 1vh 4vh rgba(0,0,0,.6)}
+#ovSub{font-size:clamp(20px,4.4vh,60px);font-weight:700;margin-top:2vh}
+#ovSub small{display:block;color:var(--mut);font-size:.6em;margin-top:1vh}
+#fw{position:fixed;inset:0;pointer-events:none;z-index:4}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;text-align:center;background:rgba(8,6,25,.92);padding:6vw;cursor:pointer}
+#start h2{font-family:"Baloo 2";color:var(--gold);font-size:clamp(30px,7vh,90px);margin:0}
+#start p{font-size:clamp(16px,3vh,36px);color:var(--mut)}
+#msg{position:fixed;left:50%;bottom:2vh;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:.8vh 2vw;font-size:clamp(13px,2vh,24px);z-index:3}
+#msg:empty{display:none}
+#tools{position:fixed;right:1vw;bottom:1.4vh;display:flex;gap:.6vw;z-index:6}
+#tools button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:999px;font-size:clamp(14px,2.2vh,28px);padding:.6vh 1vw;cursor:pointer}
+@media (max-aspect-ratio:1/1){ /* celular em pé */
+  main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .ballBig{width:min(60vw,32vh)} .board{height:auto;aspect-ratio:16/7;width:100%} .lbl{font-size:5vw} .cell{font-size:3vw} .mini{width:9vw;font-size:4vw}
+  .prize{margin-left:0;text-align:left;width:100%}
+}
+</style>
+</head>
+<body>
+<canvas id="fw"></canvas>
+<div id="app">
+  <header>
+    <h1>🎱 BINGO</h1>
+    <span class="pill" id="stat">Conectando…</span>
+    <span class="pill" id="rd">Rodada —</span>
+    <div class="prize"><small id="pLbl">Prêmio</small><b id="prize">—</b><div id="stg"></div></div>
+  </header>
+  <main>
+    <div class="left">
+      <div class="ballBig" id="cur" style="--c:#3b3680"><div class="in"><span class="l" id="curL">&nbsp;</span><span class="n" id="curN">?</span></div></div>
+      <div class="count" id="cnt">0 de 75 bolas</div>
+      <div class="last5" id="last5"></div>
+    </div>
+    <div class="board" id="board"></div>
+  </main>
+</div>
+<div id="ov" class="hide"><div><div id="ovBig">BINGO!</div><div id="ovSub"></div></div></div>
+<div id="start"><div><h2>📺 Telão do Bingo</h2><p>Toque na tela para começar.<br>Isso liga o som, a voz e a tela cheia.</p><p id="startInfo"></p></div></div>
+<div id="msg"></div>
+<div id="tools"><button id="sndB" title="Som">🔊</button><button id="sndV" title="Voz">🗣️</button><button id="fsB" title="Tela cheia">⛶</button></div>
+<script>
+const COL=["B","I","N","G","O"], COLORS={B:"#3d8bff",I:"#ff5d73",N:"#f5f5f5",G:"#2fc98e",O:"#ff9f3d"};
+const RULES={linha:"Somente linha",coluna:"Somente coluna",ou:"Linha ou coluna",qualquer:"Linha, coluna ou diagonal",cheia:"Cartela cheia"};
+const $=id=>document.getElementById(id);
+const letter=n=>COL[Math.min(4,Math.floor((n-1)/15))];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SND={on:true,voice:true,ctx:null};
+try{ const d=JSON.parse(localStorage.getItem("bingo_snd")||"{}"); if(typeof d.on=="boolean") SND.on=d.on; if(typeof d.voice=="boolean") SND.voice=d.voice; }catch(e){}
+function sndSave(){ try{localStorage.setItem("bingo_snd",JSON.stringify({on:SND.on,voice:SND.voice}))}catch(e){} }
+function ac(){ if(!SND.ctx){ try{ SND.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } try{ if(SND.ctx&&SND.ctx.state==="suspended") SND.ctx.resume(); }catch(e){} return SND.ctx; }
+function tone(f,t,d,type,v,f2){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const o=c.createOscillator(), g=c.createGain(), t0=c.currentTime+t;
+    o.type=type||"sine"; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+d);
+    g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(v||.2,t0+.015); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0+d+.05);
+  }catch(e){}
+}
+function noise(t,d,v,freq,type){
+  const c=SND.on&&ac(); if(!c) return;
+  try{
+    const n=Math.max(1,Math.floor(c.sampleRate*d)), buf=c.createBuffer(1,n,c.sampleRate), a=buf.getChannelData(0);
+    for(let i=0;i<n;i++) a[i]=(Math.random()*2-1)*(1-i/n);
+    const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(), t0=c.currentTime+t;
+    s.buffer=buf; f.type=type||"lowpass"; f.frequency.value=freq||1200; g.gain.setValueAtTime(v||.2,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t0);
+  }catch(e){}
+}
+function sndSpin(d){ d=d||1.5; for(let i=0;i<Math.floor(d*16);i++) tone(900+Math.random()*1600,Math.random()*d,.035,"square",.045); noise(0,d,.05,500,"bandpass"); } // globo girando: bolinhas batendo
+function sndDrop(){ tone(900,0,.28,"sine",.22,180); tone(320,.42,.09,"sine",.16,240); tone(240,.6,.07,"sine",.1,200); noise(0,.05,.08,3000,"highpass"); } // bola caindo e quicando
+function sndWin(){ [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i*.16,.22,"triangle",.22)); [523,659,784,1047].forEach(f=>tone(f,1.2,1.2,"sawtooth",.07)); }
+function sndBoom(){ noise(0,.5,.22,400,"lowpass"); tone(120,0,.35,"sine",.25,40); for(let i=0;i<6;i++) tone(1500+Math.random()*2500,.15+Math.random()*.4,.05,"square",.04); }
+
+
+// ---------- assinatura digital: ninguém consegue se passar pelo apresentador nem por um jogador
+const b64=buf=>{ const a=new Uint8Array(buf); let s=""; for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); };
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ECP={name:"ECDSA",namedCurve:"P-256"}, ECS={name:"ECDSA",hash:"SHA-256"};
+async function genSign(){ const k=await crypto.subtle.generateKey(ECP,true,["sign","verify"]); return {pub:await crypto.subtle.exportKey("jwk",k.publicKey),priv:await crypto.subtle.exportKey("jwk",k.privateKey)}; }
+const kCache=new Map();
+async function keyFor(jwk,use){
+  const id=use+jwk.x+jwk.y; if(kCache.has(id)) return kCache.get(id);
+  const j=use==="s"?{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y,d:jwk.d,ext:true}:{kty:"EC",crv:"P-256",x:jwk.x,y:jwk.y,ext:true};
+  const k=await crypto.subtle.importKey("jwk",j,ECP,false,[use==="s"?"sign":"verify"]); kCache.set(id,k); return k;
+}
+async function signed(obj,priv){ const p=JSON.stringify(obj); const sig=await crypto.subtle.sign(ECS,await keyFor(priv,"s"),new TextEncoder().encode(p)); return JSON.stringify({p,s:b64(sig)}); }
+async function verified(raw,pub){
+  try{ const w=typeof raw==="string"?JSON.parse(raw):raw; if(!w||typeof w.p!=="string"||typeof w.s!=="string"||!pub||!pub.x) return null;
+    const ok=await crypto.subtle.verify(ECS,await keyFor(pub,"v"),ub64(w.s),new TextEncoder().encode(w.p)); return ok?JSON.parse(w.p):null; }catch(e){ return null; }
+}
+const sameKey=(a,b)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
+const pubJwk=k=>({kty:"EC",crv:"P-256",x:k.x,y:k.y});
+// impressão digital da sala: junta a chave do CPF e a chave de assinatura (vai no link)
+async function roomFp(pk,spk){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([pk.n,spk.x,spk.y])))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
+// ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
+const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const isMq=u=>/^wss?:\/\//i.test(u);
+function MqClient(url,onMsg,onState,will){
+  const enc=new TextEncoder(),dec=new TextDecoder();
+  let ws=null,ready=false,closed=false,buf=new Uint8Array(0),subs=[],pid=1,pingT=null,retryT=null;
+  const cid="bg"+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+  const str=s=>{const b=enc.encode(s);return [b.length>>8,b.length&255,...b]};
+  const rl=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o};
+  const pkt=(h,body)=>new Uint8Array([h,...rl(body.length),...body]);
+  const sendSub=t=>{ws.send(pkt(0x82,[pid>>8,pid&255,...str(t),0])); pid=(pid%65000)+1;};
+  function retry(){ if(closed) return; clearTimeout(retryT); retryT=setTimeout(open,3000); }
+  function open(){
+    if(closed) return; ready=false; buf=new Uint8Array(0);
+    try{ ws=new WebSocket(url,"mqtt"); }catch(e){ retry(); return; }
+    ws.binaryType="arraybuffer";
+    ws.onopen=()=>{ // "testamento": o servidor publica isto sozinho se a conexão cair (aba fechada, sem sinal)
+      let wb=[]; if(will){ const w=enc.encode(typeof will.payload==="string"?will.payload:JSON.stringify(will.payload)); wb=[...str(will.topic),w.length>>8,w.length&255,...w]; }
+      ws.send(pkt(0x10,[...str("MQTT"),4,will?0x26:2,0,60,...str(cid),...wb])); };
+    ws.onmessage=e=>feed(new Uint8Array(e.data));
+    ws.onclose=()=>{ ready=false; clearInterval(pingT); onState(false); retry(); };
+    ws.onerror=()=>{};
+  }
+  function feed(d){
+    const n=new Uint8Array(buf.length+d.length); n.set(buf); n.set(d,buf.length); buf=n;
+    while(buf.length>=2){
+      let i=1,len=0,mul=1,b;
+      do{ if(i>=buf.length) return; b=buf[i++]; len+=(b&127)*mul; mul*=128; }while(b&128);
+      if(buf.length<i+len) return;
+      const h=buf[0], body=buf.slice(i,i+len); buf=buf.slice(i+len);
+      const type=h>>4;
+      if(type==2){ ready=true; subs.forEach(sendSub); clearInterval(pingT); pingT=setInterval(()=>{try{ws.send(new Uint8Array([0xC0,0]))}catch(e){}},30000); onState(true); }
+      else if(type==3){ const tl=(body[0]<<8)|body[1], topic=dec.decode(body.slice(2,2+tl)); let off=2+tl; if((h>>1)&3) off+=2; onMsg(topic,dec.decode(body.slice(off))); }
+    }
+  }
+  open();
+  return {
+    sub(t){ subs.push(t); if(ready) sendSub(t); },
+    pub(t,obj,retain){ if(!ready) throw new Error("offline"); ws.send(pkt(0x30|(retain?1:0),[...str(t),...enc.encode(typeof obj=="string"?obj:JSON.stringify(obj))])); },
+    close(){ closed=true; clearTimeout(retryT); clearInterval(pingT); try{ws.close()}catch(e){} },
+    get ready(){return ready}
+  };
+}
+
+function say(text){ if(!SND.on||!SND.voice||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang="pt-BR"; u.rate=.95; speechSynthesis.speak(u); }catch(e){} }
+function sayBall(n){ say(letter(n)+". "+n+"."); }
+function sndUI(){ $("sndB").textContent=SND.on?"🔊":"🔇"; $("sndB").style.opacity=SND.on?1:.6; $("sndV").style.opacity=SND.on&&SND.voice?1:.4; }
+$("sndB").onclick=e=>{ e.stopPropagation(); SND.on=!SND.on; sndSave(); sndUI(); if(SND.on){ ac(); tone(880,0,.12,"sine",.18); } else { try{speechSynthesis.cancel()}catch(x){} } };
+$("sndV").onclick=e=>{ e.stopPropagation(); SND.voice=!SND.voice; sndSave(); sndUI(); if(SND.voice&&SND.on){ ac(); say("Voz ligada"); } else { try{speechSynthesis.cancel()}catch(x){} } };
+function fullScreen(){ try{ const d=document.documentElement; (d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d); }catch(e){} }
+$("fsB").onclick=e=>{ e.stopPropagation(); if(document.fullscreenElement) document.exitFullscreen(); else fullScreen(); };
+sndUI();
+// manter a tela acesa (TV box, celular ou tablet)
+let wl=null; async function wake(){ try{ if("wakeLock" in navigator&&document.visibilityState==="visible") wl=await navigator.wakeLock.request("screen"); }catch(e){} }
+document.addEventListener("visibilitychange",wake);
+$("start").onclick=()=>{ ac(); fullScreen(); wake(); $("start").classList.add("hide"); try{ if(SND.voice&&SND.on) say("Telão do bingo ligado"); }catch(e){} };
+
+// ---------- quadro de números
+$("board").innerHTML=COL.map((L,k)=>`<div class="lbl ${L}"><b>${L}</b></div>`+Array.from({length:15},(_,i)=>`<div class="cell" id="c${k*15+i+1}">${k*15+i+1}</div>`).join("")).join("");
+
+// ---------- fogos
+let fwRAF=0; const cv=$("fw"), cx=cv.getContext("2d");
+function fireworks(on){
+  cancelAnimationFrame(fwRAF); cx.clearRect(0,0,cv.width,cv.height); if(!on) return;
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  cv.width=innerWidth; cv.height=innerHeight; let ps=[], t=0;
+  const burst=()=>{ sndBoom(); const x=cv.width*(.1+Math.random()*.8), y=cv.height*(.1+Math.random()*.45), h=Math.random()*360;
+    for(let i=0;i<90;i++){ const a=Math.random()*6.283, v=2+Math.random()*6; ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:80+Math.random()*30,h:h+Math.random()*40}); } };
+  const loop=()=>{ t++; cx.globalCompositeOperation="destination-out"; cx.fillStyle="rgba(0,0,0,.22)"; cx.fillRect(0,0,cv.width,cv.height); cx.globalCompositeOperation="source-over"; if(t%26==1&&t<560) burst();
+    ps=ps.filter(p=>p.l>0); for(const p of ps){ p.x+=p.vx; p.y+=p.vy; p.vy+=.06; p.vx*=.99; p.l--; cx.fillStyle=`hsla(${p.h},100%,60%,${Math.min(1,p.l/40)})`; cx.fillRect(p.x,p.y,4,4); }
+    if(t<700) fwRAF=requestAnimationFrame(loop); else cx.clearRect(0,0,cv.width,cv.height); };
+  loop();
+}
+
+// ---------- estado vindo do globo (só vale com a assinatura do apresentador)
+const q=new URLSearchParams(location.search);
+const ROOM=(q.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,""), LK=(q.get("k")||"").toLowerCase().replace(/[^0-9a-f]/g,""), SRV=q.get("servidor")||DEFAULT_SRV;
+const T={sid:"",round:0,drawn:[],stTs:0,bingoKey:"",first:true,ovT:0};
+let trust=""; try{ trust=JSON.parse(localStorage.getItem("bingo_telao_trust")||"{}")[ROOM]||""; }catch(e){}
+function msg(t){ $("msg").textContent=t||""; }
+function showCur(n,anim){
+  const el=$("cur");
+  if(!n){ el.style.setProperty("--c","#3b3680"); $("curL").innerHTML="&nbsp;"; $("curN").textContent="?"; return; }
+  const L=letter(n); el.style.setProperty("--c",COLORS[L]); $("curL").textContent=L; $("curN").textContent=n;
+  if(anim){ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+}
+function render(m,anim){
+  const d=m.drawn||[], last=d[d.length-1], set=new Set(d);
+  for(let i=1;i<=75;i++){ const c=$("c"+i); c.className="cell"+(set.has(i)?" on "+letter(i):"")+(i===last?" cur":""); }
+  showCur(last,anim);
+  $("cnt").textContent=`${d.length} de 75 bolas`;
+  $("last5").innerHTML=d.slice(-6,-1).reverse().map(n=>`<div class="mini ${letter(n)}">${n}</div>`).join("");
+  $("rd").textContent="Rodada "+(m.round||1);
+  const st=$("stat"); st.className="pill "+(m.ended?"end":m.paused?"pause":"live");
+  st.textContent=m.ended?"🏁 Rodada encerrada":m.paused?"⏸ Conferindo bingo…":d.length?"🟢 Ao vivo":"⏳ Aguardando a 1ª bola";
+  const sa=m.ns>0&&Array.isArray(m.sl);
+  $("pLbl").textContent=sa?`Prêmio da ${(m.st|0)+1}ª etapa (de ${m.ns})`:"Prêmio da rodada";
+  $("prize").textContent=m.prize||"—";
+  $("stg").innerHTML=(sa?m.sl.map((x,i)=>`<span style="${i===(m.st|0)?"color:var(--gold);font-weight:700":i<(m.st|0)?"text-decoration:line-through":""}">${i+1}ª ${RULES[x.w]||""}${x.p?" — "+esc(x.p):""}</span>`).join(" · "):"Vence com: "+(RULES[m.rule]||"—"));
+}
+const whoTxt=w=>String(w||"").replace(/Online: /g,"").replace(/ · cartela #/g," · cartela #");
+function bingoShow(m,fresh){
+  const b=m.bingo; if(!b) return;
+  const key=m.sid+"|"+b.n+"|"+b.status;
+  if(key===T.bingoKey) return; T.bingoKey=key;
+  if(!fresh||b.r!==m.round) return; // ao abrir o telão não repete bingos antigos
+  clearTimeout(T.ovT);
+  if(b.status==="pend"){ $("ovBig").textContent="BINGO!"; $("ovSub").innerHTML="Alguém cantou! Conferindo…"; $("ov").classList.remove("hide"); sndBoom(); say("Bingo! Conferindo."); T.ovT=setTimeout(()=>$("ov").classList.add("hide"),6000); }
+  else if(b.status==="ok"){ $("ovBig").innerHTML="🎉 BINGO! 🎉"; $("ovSub").innerHTML=`${esc(whoTxt(b.who))}${b.prize?`<small>Prêmio: <b style="color:var(--gold)">${esc(b.prize)}</b>${b.st?" · "+esc(b.st):""}</small>`:""}${b.note?`<small>${esc(b.note)}</small>`:""}`;
+    $("ov").classList.remove("hide"); fireworks(true); sndWin(); setTimeout(()=>say("Bingo confirmado! Parabéns!"),1300); T.ovT=setTimeout(()=>{ $("ov").classList.add("hide"); fireworks(false); },15000); }
+  else if(b.status==="no"){ $("ovBig").textContent="❌"; $("ovSub").innerHTML="Bingo não confirmado. O jogo continua!"; $("ov").classList.remove("hide"); T.ovT=setTimeout(()=>$("ov").classList.add("hide"),5000); }
+}
+$("ov").onclick=()=>{ $("ov").classList.add("hide"); fireworks(false); };
+async function onStateRaw(raw){
+  let w,inner; try{ w=JSON.parse(raw); inner=JSON.parse(w.p); }catch(e){ return; }
+  if(!inner||inner.t!=="s"||!inner.pk||!inner.spk) return;
+  const f=await roomFp(inner.pk,inner.spk), want=LK||trust;
+  if(want&&want!==f){ msg("🛡️ Mensagem que não veio do apresentador foi bloqueada."); return; }
+  const m=await verified(w,inner.spk); if(!m) return;
+  if(T.stTs&&m.ts<T.stTs) return; T.stTs=m.ts;
+  if(!want){ trust=f; try{ const o=JSON.parse(localStorage.getItem("bingo_telao_trust")||"{}"); o[ROOM]=f; localStorage.setItem("bingo_telao_trust",JSON.stringify(o)); }catch(e){} }
+  const same=!T.first&&m.sid===T.sid&&m.round===T.round, prev=T.drawn.length, d=m.drawn||[];
+  const newBall=same&&d.length>prev&&d.length-prev<=2;
+  T.sid=m.sid; T.round=m.round; T.drawn=d;
+  render(m,newBall);
+  if(newBall){ sndDrop(); const n=d[d.length-1]; setTimeout(()=>sayBall(n),350); }
+  bingoShow(m,!T.first);
+  T.first=false; msg("");
+}
+if(!ROOM){ $("startInfo").textContent="⚠️ Abra o telão pelo botão 📺 Tela de telão do apresentador (o link precisa ter a sala)."; msg("Link sem o código da sala."); }
+else{
+  $("startInfo").textContent="Sala "+ROOM;
+  const t="bingo/"+ROOM.toLowerCase()+"/s";
+  const mq=MqClient(SRV,(tp,p)=>{ if(tp===t&&p) onStateRaw(p); },on=>{ if(!on) msg("🔴 Sem conexão. Tentando de novo…"); else if(!T.stTs) msg("🟢 Conectado. Aguardando o apresentador ligar a sala…"); else msg(""); },null);
+  mq.sub(t);
+}
+</script>
+</body>
+</html>

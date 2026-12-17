@@ -126,6 +126,7 @@ body.v-sorte .vb{display:none!important}
     <div><label for="rLink">Endereço onde você hospedou o bingo-cartelas.html</label><input id="rLink" placeholder="https://seusite.com/bingo-cartelas.html"></div>
     <button class="btn" id="rWa">Enviar link no WhatsApp</button>
     <button class="btn alt" id="rCopy">Copiar link</button>
+    <button class="btn alt" id="rTv">📺 Tela de telão</button>
   </div>
   <p class="empty" id="rSt" style="margin:8px 0 0">Sala desligada. Ligue para os jogadores acompanharem este globo com o arquivo bingo-cartelas.html.</p>
   <div id="presBox" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
@@ -152,7 +153,13 @@ body.v-sorte .vb{display:none!important}
     <div><label for="auto">Sorteio automático</label>
       <select id="auto"><option value="0">Desligado</option><option value="4000">A cada 4 s</option><option value="7000">A cada 7 s</option><option value="12000">A cada 12 s</option></select></div>
   </div>
-  <div class="prize"><small>Prêmio desta rodada</small><b id="prizeShow">—</b></div>
+  <div class="prize"><small id="prizeLbl">Prêmio desta rodada</small><b id="prizeShow">—</b><div id="stNow" class="empty hide" style="margin-top:4px"></div></div>
+  <details id="stBox" style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">🏆 Prêmios por etapa (na mesma rodada)</summary>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="stOn" style="width:auto"> Usar prêmios por etapa</label>
+    <div id="stList"></div>
+    <button class="btn alt" id="stAdd" style="margin-top:6px">➕ Adicionar etapa</button>
+    <p class="empty" id="stHelp" style="margin:6px 0 0">Ex.: 1ª etapa <b>Somente linha</b> — R$ 50 · 2ª etapa <b>Cartela cheia</b> — R$ 200. Quando o bingo de uma etapa é confirmado, o jogo continua com a próxima sem limpar as bolas. Ligar/desligar e adicionar/remover etapas só antes da primeira bola.</p>
+  </details>
 </section>
 
 <section class="card" id="buy" style="display:none">
@@ -177,6 +184,8 @@ body.v-sorte .vb{display:none!important}
       <button class="btn bingo" id="bingoBtn">BINGO!</button>
       <button class="btn alt" id="newBtn">Nova rodada</button>
       <button class="btn alt" id="zeroBtn">Zerar sistema</button>
+      <button class="btn alt" id="bkBtn">💾 Salvar backup</button>
+      <button class="btn alt" id="rsBtn">📂 Restaurar backup</button><input type="file" id="rsFile" accept=".json,application/json" class="hide">
     </div>
   </div>
   <div class="prize hide" id="endMsg" style="border-style:solid"><small>Fim das jogadas desta rodada</small><b>🏁 Rodada encerrada</b><small>Clique em Nova rodada para recomeçar.</small></div>
@@ -264,7 +273,7 @@ const FIELDS=["prize","win","auto","fill","qty","price"];
 // ---- salvar / recuperar (continua se fechar o programa ou faltar luz)
 function save(){
   try{
-    const d={mode,drawn,cards:cards.map(c=>({...c,m:[...c.m]})),bingos,sold,revenue,round,conf,ended,bingosLeft};
+    const d={mode,drawn,cards:cards.map(c=>({...c,m:[...c.m]})),bingos,sold,revenue,round,conf,ended,bingosLeft,stOn,stages,stg};
     FIELDS.forEach(k=>d[k]=$(k).value);
     localStorage.setItem(KEY,JSON.stringify(d));
   }catch(e){}
@@ -275,6 +284,7 @@ function load(){
     const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(!d) return;
     mode=d.mode||"globo"; drawn=d.drawn||[]; bingos=d.bingos||[]; sold=d.sold||0; revenue=d.revenue||0; round=d.round||1; conf=d.conf||null; if(conf&&!conf.winners){ conf.winners=[{who:(bingos[conf.idx]||{}).who||"Ganhador",card:0,code:conf.code||"",nums:conf.nums||[],ok:!conf.code,out:false}]; conf.nums=[]; conf.balls=drawn.length; } ended=!!d.ended; bingosLeft=d.bingosLeft==null?null:d.bingosLeft;
     cards=(d.cards||[]).map(c=>({...c,m:new Set(c.m||[])}));
+    stOn=!!d.stOn; if(Array.isArray(d.stages)&&d.stages.length) stages=d.stages.slice(0,6).map(s=>({w:RULE_N[s.w]?s.w:"cheia",p:String(s.p||"").slice(0,60)})); stg=d.stg|0;
     FIELDS.forEach(k=>{if(d[k]!=null) $(k).value=d[k]});
   }catch(e){}
 }
@@ -367,6 +377,7 @@ function draw(){
     let n; do{n=1+Math.floor(Math.random()*75)}while(drawn.includes(n));
     drawn.push(n); $("globe").classList.remove("spin");
     if(!R.cmLock){ R.cmLock=true; saveRoom(); cmUI(); }
+    if(drawn.length===1) renderStages();
     showCur(n,true); sndDrop(); setTimeout(()=>sayBall(n),350); renderBalls(); renderCards(); save(); announce();
     spinning=false; updDraw();
     if(drawn.length>=75) setAuto(0);
@@ -393,11 +404,37 @@ function winnerFrom(m){
   const nums=[...new Set((m.nums||[]).map(Number).filter(n=>n>=1&&n<=75))];
   return {who:`Online: ${m.name} · cartela #${m.card}`,card:m.card,cid:cleanId(m.cid),nums,ok:true,out:false};
 }
+
+// ---- prêmios por etapa na mesma rodada (ex.: linha → cartela cheia)
+const RULE_N={linha:"Somente linha",coluna:"Somente coluna",ou:"Linha ou coluna",qualquer:"Linha, coluna ou diagonal",cheia:"Cartela cheia"};
+let stOn=false, stages=[{w:"linha",p:""},{w:"cheia",p:""}], stg=0;
+const stActive=()=>stOn&&stages.length>0;
+const stLocked=()=>drawn.length>0&&!ended;
+function applyStage(){
+  const a=stActive();
+  if(a){ stg=Math.min(stg,stages.length-1); const s=stages[stg]; $("win").value=s.w; $("prize").value=s.p; }
+  $("prize").disabled=$("win").disabled=a;
+  $("prizeShow").textContent=$("prize").value.trim()||"—"; setPrem();
+  $("prizeLbl").textContent=a?`Prêmio da ${stg+1}ª etapa`:"Prêmio desta rodada";
+  $("stNow").classList.toggle("hide",!a);
+  if(a) $("stNow").innerHTML=stages.map((s,i)=>`<span style="${i===stg?"color:var(--gold);font-weight:700":i<stg?"text-decoration:line-through":""}">${i+1}ª ${RULE_N[s.w]}${s.p?" — "+esc(s.p):""}</span>`).join(" · ");
+  renderStages();
+}
+function renderStages(){
+  const lk=stLocked(); $("stOn").checked=stOn; $("stOn").disabled=lk; $("stAdd").disabled=lk||stages.length>=6;
+  $("stList").innerHTML=stages.map((s,i)=>`<div class="row" style="align-items:end;margin-top:6px"><div><label>${i+1}ª etapa · vence com</label><select data-i="${i}" data-k="w">${Object.keys(RULE_N).map(k=>`<option value="${k}" ${k===s.w?"selected":""}>${RULE_N[k]}</option>`).join("")}</select></div><div><label>Prêmio</label><input data-i="${i}" data-k="p" value="${esc(s.p)}" placeholder="Ex.: R$ 50,00"></div>${stages.length>1&&!lk?`<div style="flex:0 0 auto"><button class="btn alt" data-del="${i}">🗑️</button></div>`:""}</div>`).join("");
+}
+$("stList").addEventListener("input",e=>{ const t=e.target, i=+t.dataset.i; if(!t.dataset.k||!stages[i]) return; stages[i][t.dataset.k]=t.dataset.k==="p"?t.value.slice(0,60):t.value; if(i===stg&&stActive()){ $("win").value=stages[stg].w; $("prize").value=stages[stg].p; $("prizeShow").textContent=stages[stg].p.trim()||"—"; setPrem(); } stNowOnly(); save(); });
+$("stList").addEventListener("change",e=>{ if(e.target.dataset.k==="w"){ applyStage(); save(); } });
+$("stList").addEventListener("click",e=>{ const b=e.target.closest("[data-del]"); if(!b||stLocked()) return; stages.splice(+b.dataset.del,1); applyStage(); save(); });
+function stNowOnly(){ if(stActive()) $("stNow").innerHTML=stages.map((s,i)=>`<span style="${i===stg?"color:var(--gold);font-weight:700":i<stg?"text-decoration:line-through":""}">${i+1}ª ${RULE_N[s.w]}${s.p?" — "+esc(s.p):""}</span>`).join(" · "); }
+$("stAdd").onclick=()=>{ if(stLocked()||stages.length>=6) return; stages.push({w:"cheia",p:""}); applyStage(); save(); };
+$("stOn").onchange=()=>{ if(stLocked()){ $("stOn").checked=stOn; return; } stOn=$("stOn").checked; stg=0; if(!stOn){ $("prize").disabled=$("win").disabled=false; } bingosLeft=null; applyStage(); renderConf(); save(); };
 function startConf(ids,msg,opt){
   opt=opt||{};
   const prize=$("prize").value.trim();
   const ws=opt.winners||(ids.length?ids.map(i=>{const c=cards[i-1];return {who:`Cartela #${c.id} (${c.who})`,card:c.id,code:"",nums:[],ok:true,out:false}}):[{who:"Cartela física",card:0,code:"",nums:[],ok:true,out:false}]);
-  bingos.push({n:bingos.length+1,r:round,prize,who:ws.map(w=>w.who).join(" + "),note:"",list:[...drawn],status:"pend"});
+  bingos.push({n:bingos.length+1,r:round,prize,st:stActive()?`${stg+1}ª etapa de ${stages.length} (${RULE_N[stages[stg].w]})`:"",who:ws.map(w=>w.who).join(" + "),note:"",list:[...drawn],status:"pend"});
   conf={idx:bingos.length-1,ids,balls:drawn.length,winners:ws,nums:[],decided:null,tieAsk:false,tie:null,online:!!opt.online};
   $("confNums").value="";
   renderHist(); renderCards(); renderConf(); updDraw(); save();
@@ -445,8 +482,12 @@ function renderConf(){
   $("confOk").disabled=$("confNo").disabled=!!dec; $("confGo").disabled=!dec;
   $("tieBox").classList.toggle("hide",!(conf.tieAsk&&!conf.tie&&!dec));
   $("tieRes").textContent=conf.tie?conf.tie.text:"";
+  if(stActive()){ const last=stg>=stages.length-1, nx=stages[stg+1];
+    $("moreBox").classList.add("hide");
+    $("confGo").textContent=dec=="ok"?(last?"🏁 Encerrar rodada":`▶ Próxima etapa: ${RULE_N[nx.w]}${nx.p?" — "+nx.p:""}`):"▶ Continuar bingo";
+  } else {
   $("moreBox").classList.toggle("hide",!(dec=="ok"&&bingosLeft!==0));
-  $("confGo").textContent=(dec=="ok"&&bingosLeft===0)?"🏁 Encerrar rodada":"▶ Continuar bingo";
+  $("confGo").textContent=(dec=="ok"&&bingosLeft===0)?"🏁 Encerrar rodada":"▶ Continuar bingo"; }
 }
 function conferir(){
   if(!conf) return;
@@ -507,7 +548,11 @@ $("tieHigh").onclick=()=>{
 $("confNo").onclick=()=>decide("no");
 $("confGo").onclick=()=>{
   if(!conf||!conf.decided) return;
-  if(conf.decided=="ok"){ if(bingosLeft===0){ ended=true; setAuto(0); } else bingosLeft=parseInt($("confMore").value)||1; }
+  if(conf.decided=="ok"&&stActive()){
+    if(stg>=stages.length-1){ ended=true; setAuto(0); renderStages(); }
+    else { stg++; cards.forEach(c=>c.won=false); R.queue=R.queue.filter(m=>(m.st|0)===stg); applyStage(); }
+  }
+  else if(conf.decided=="ok"){ if(bingosLeft===0){ ended=true; setAuto(0); } else bingosLeft=parseInt($("confMore").value)||1; }
   conf=null; $("confNums").value="";
   renderConf(); updDraw(); renderHist(); renderCards(); save(); processQueue(); announce();
 };
@@ -515,7 +560,7 @@ $("bingoBtn").onclick=bingo;
 function renderHist(){
   $("hist").innerHTML=bingos.length?bingos.map((b,i)=>{
     const st=b.status=="ok"?"✅ Confirmado":b.status=="no"?"❌ Não confirmado":(conf&&conf.idx===i?"⏳ Em conferência":"");
-    return `<div class="hist"><h3>Rodada ${b.r||1} · Bingo ${b.n}${b.prize?" · "+b.prize:""}${st?" · "+st:""}</h3>
+    return `<div class="hist"><h3>Rodada ${b.r||1} · Bingo ${b.n}${b.st?" · "+b.st:""}${b.prize?" · "+b.prize:""}${st?" · "+st:""}</h3>
     <p>${b.who?b.who+" · ":""}${b.list.length} números sorteados</p>${b.note?`<p style="color:var(--gold)">${b.note}</p>`:""}
     <div class="balls">${b.list.map(n=>ballHTML(n,false)).join("")||"—"}</div></div>`}).join("")
     :'<span class="empty">Quando alguém gritar bingo, a lista de números sorteados até ali aparece aqui.</span>';
@@ -531,14 +576,14 @@ function renderAll(){
   updDraw();
   showCur(drawn[drawn.length-1]); renderBalls(); renderCards(); renderHist(); salesText(); renderConf();
   $("prizeShow").textContent=$("prize").value.trim()||"—";
-  setPrem(); $("endMsg").classList.toggle("hide",!ended);
+  setPrem(); $("endMsg").classList.toggle("hide",!ended); applyStage();
 }
 function setPrem(){ document.body.classList.toggle("prem",!!$("prize").value.trim()); }
 // Nova rodada: limpa bolas e cartelas, MANTÉM o histórico de bingos
 function newRound(){
   gen++; setAuto(0); $("globe").classList.remove("spin");
   if(drawn.length||cards.length) round++;
-  drawn=[]; cards=[]; sold=0; revenue=0; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; $("confNums").value="";
+  drawn=[]; cards=[]; sold=0; revenue=0; spinning=false; conf=null; ended=false; bingosLeft=null; stg=0; R.queue=[]; $("confNums").value="";
   renderAll(); save();
 }
 $("newBtn").onclick=()=>{
@@ -549,10 +594,34 @@ $("newBtn").onclick=()=>{
 function zero(){
   gen++; setAuto(0); $("globe").classList.remove("spin");
   drawn=[]; cards=[]; bingos=[]; sold=0; revenue=0; round=1; spinning=false; conf=null; ended=false; bingosLeft=null; R.queue=[]; R.orders=[]; R.paid=[]; R.seen=new Set(); R.pres={}; R.plog=[]; R.rej=[]; R.adj={}; R.adjSum={}; R.cmLock=false; R.sid=newSid(); saveRoom(); renderOrders(); renderPres(); cmUI(); $("confNums").value="";
-  $("prize").value=""; $("win").selectedIndex=0;
+  $("prize").value=""; $("win").selectedIndex=0; stg=0;
   try{localStorage.removeItem(KEY)}catch(e){}
   renderAll(); save();
 }
+// ---- backup: guarda bingo, sala (com a chave de segurança), vendas e Número da sorte num arquivo
+$("bkBtn").onclick=()=>{
+  save(); saveRoom(); try{ rfSave(); }catch(e){}
+  const data={app:"bingo",v:1,ts:Date.now(),keys:{}};
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(/^bingo_/.test(k)) data.keys[k]=localStorage.getItem(k); }
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), a=document.createElement("a");
+  a.href=url; a.download="backup-bingo-"+new Date().toISOString().slice(0,10)+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
+  showModal("💾 Backup salvo","O arquivo foi para a pasta <b>Downloads</b> do celular. Guarde em lugar seguro e <b>não envie para ninguém</b>: ele tem os CPFs dos jogadores e a chave de segurança da sala.<br><br>Para voltar tudo como estava (até em outro celular): <b>📂 Restaurar backup</b>.");
+};
+$("rsBtn").onclick=()=>$("rsFile").click();
+$("rsFile").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  let d; try{ d=JSON.parse(await f.text()); }catch(x){ d=null; }
+  if(!d||d.app!=="bingo"||!d.keys||typeof d.keys!=="object"){ showModal("Arquivo inválido","Este arquivo não é um backup do bingo."); return; }
+  let g={}; try{ g=JSON.parse(d.keys.bingo_v1||"{}"); }catch(x){}
+  showModal("📂 Restaurar backup?",`Backup de ${new Date(d.ts).toLocaleString("pt-BR")} · rodada ${g.round||1} · ${(g.drawn||[]).length} bola(s) · ${(g.bingos||[]).length} bingo(s) no histórico.<br><br>⚠️ Tudo o que está neste aparelho agora será substituído pelo backup.`,()=>{
+    document.removeEventListener("input",save); document.removeEventListener("change",save); window.save=window.saveRoom=window.rfSave=window.sndSave=()=>{};
+    clearInterval(timer); gen++; R.on=false; try{ closeNet(); }catch(x){}
+    const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(/^bingo_/.test(k)) ks.push(k); }
+    ks.forEach(k=>localStorage.removeItem(k));
+    Object.entries(d.keys).forEach(([k,v])=>{ if(/^bingo_/.test(k)&&typeof v==="string") localStorage.setItem(k,v); });
+    location.reload();
+  },"Restaurar");
+};
 $("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, vendas e todo o histórico de bingos. Não dá para desfazer.",zero,"Sim, zerar tudo");
 
 // ---------- sala online: este sistema é o globo único; os jogadores acompanham
@@ -711,9 +780,9 @@ function roomUI(msg){
 }
 function roomState(){
   const b=bingos[bingos.length-1];
-  return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,
+  return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,st:stActive()?stg:0,ns:stActive()?stages.length:0,sl:stActive()?stages.map(s=>({w:s.w,p:s.p})):null,
           price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,spk:R.sk?pubJwk(R.sk.pub):null,rej:R.rej.slice(-60),cm:R.cm,
-          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||"",wc:b.wc||[],r:b.r||1}:null};
+          bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||"",wc:b.wc||[],r:b.r||1,prize:b.prize||"",st:b.st||""}:null};
 }
 function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
 async function doPub(){
@@ -903,7 +972,8 @@ function onCall(m){
   if(needAdmit(m,onCall)) return;
   m.name=esc(String(m.name||"Jogador").slice(0,30)); m.card=parseInt(m.card)||0; m.balls=parseInt(m.balls)||0;
   if(isBannedP(cleanId(m.cid),m.name)) return;
-  const k=m.round+"|"+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k); saveRoom();
+  if(stActive()&&(m.st|0)!==stg) return; // bingo de uma etapa que já passou
+  const k=m.round+"|"+(stActive()?(m.st|0)+"|":"")+m.name+"|"+m.card; if(R.seen.has(k)) return; R.seen.add(k); saveRoom();
   // bingo no mesmo número que já está em conferência: entra como mais um ganhador
   if(conf&&!conf.decided&&m.balls>0&&conf.balls===m.balls){
     if(conf.winners.some(w=>w.who===winnerFrom(m).who)) return;
@@ -934,6 +1004,12 @@ function playerLink(){
 async function needLink(){ await ensureKey(); const l=playerLink(); if(!l) showModal("Falta o endereço","Cole acima o endereço onde você hospedou o bingo-cartelas.html."); return l; }
 $("rWa").onclick=async()=>{ const l=await needLink(); if(l) window.open("https://wa.me/?text="+encodeURIComponent("🎱 Bingo! Toque para entrar na sala e jogar: "+l),"_blank"); };
 $("rCopy").onclick=async()=>{ const l=await needLink(); if(!l) return; try{navigator.clipboard.writeText(l)}catch(e){} $("rSt").textContent="Link copiado: "+l; };
+// telão: tela grande só para mostrar (TV, projetor ou outro celular); não compra nem canta bingo
+$("rTv").onclick=async()=>{ const l=await needLink(); if(!l) return;
+  const t=l.split("?")[0].replace(/[^\/]*$/,"")+"telao.html?"+l.split("?")[1];
+  try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+  showModal("📺 Tela de telão",`Abra este link na TV, no projetor ou em outro aparelho. Ele mostra a bola da vez em tamanho grande, todos os números sorteados, o prêmio e o ganhador — sem nenhum dado dos jogadores.<br><br><textarea readonly style="width:100%;min-height:70px">${t}</textarea><small class="empty">Link copiado. Envie o arquivo <b>telao.html</b> para o GitHub junto com os outros.</small>`,()=>window.open(t,"_blank"),"Abrir telão agora");
+};
 $("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[]; R.ban=[]; R.rej=[]; R.adj={}; R.adjSum={}; R.kp=null; R.sk=null; R.fp=""; R.ppk={}; privKey=null; saveRoom(); renderPres(); roomUI("Novo código gerado: "+R.code); };
 
 // a cada 60 s o apresentador publica tudo de novo, assinado: se alguém sobrescrever algo no servidor, se corrige sozinho
@@ -997,7 +1073,7 @@ function rfPubOne(r){ if(rfLive()) hPub(rfTopic("rf/"+r.id),rfPublic(r)); }
 function rfPubMine(cid){
   if(!cid||!rfLive()) return;
   const rf={};
-  RF.list.forEach(r=>{ const m=[],p=[]; r.orders.forEach(o=>{ if(o.cid!==cid) return; if(o.st==="paid") m.push(...o.nums); else if(o.st==="pend") p.push({o:o.oid,n:o.nums,c:o.c}); }); if(m.length||p.length) rf[r.id]={m:m.sort((a,b)=>a-b),p}; });
+  RF.list.forEach(r=>{ const m=[],p=[]; r.orders.forEach(o=>{ if(o.cid!==cid) return; if(o.st==="paid") m.push(...o.nums); else if(o.st==="pend") p.push({o:o.oid,n:o.nums,c:o.c,ts:o.ts}); }); if(m.length||p.length) rf[r.id]={m:m.sort((a,b)=>a-b),p}; });
   hPub(rfTopic("rm/"+cid),{t:"m",cid,ts:Date.now(),rf,rsp:RF.rsp[cid]||{}});
 }
 function rfPublishAll(){ RF.list.forEach(rfPubOne); const c=new Set(Object.keys(RF.rsp)); RF.list.forEach(r=>r.orders.forEach(o=>{ if(o.cid) c.add(o.cid); })); c.forEach(rfPubMine); }
@@ -1042,6 +1118,24 @@ function rfOnRq(m){
   rfChanged(r,[cid]);
 }
 function rfPay(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend"||r.result) return; o.st="paid"; o.pts=Date.now(); sndCash(); rfChanged(r,[o.cid]); }
+
+// ---- prazo de 30 min para pagar a reserva: contagem regressiva na tela
+const RES_MS=30*60*1000;
+function cdTxt(ts){ const l=ts+RES_MS-Date.now(); if(l<=0) return null; const m=Math.floor(l/60000), s=Math.floor(l%60000/1000); return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+setInterval(()=>{ document.querySelectorAll(".cd[data-ts]").forEach(el=>{ const t=cdTxt(+el.dataset.ts);
+  el.textContent=el.dataset.h?(t?"⏰ vence em "+t:"⌛ vencendo…"):(t?"⏰ Pague em até "+t+" — depois disso a reserva é cancelada e os números ficam livres de novo.":"⌛ Prazo encerrado. Se você já pagou, avise o apresentador."); }); },1000);
+
+// reservas online sem pagamento há mais de 30 min são canceladas sozinhas (vendas manuais não vencem)
+function rfExpire(){ const now=Date.now(); RF.list.forEach(r=>{ if(r.result) return; const ex=r.orders.filter(o=>o.st==="pend"&&!o.phys&&o.ts&&now-o.ts>RES_MS); if(!ex.length) return;
+  ex.forEach(o=>{ o.st="cancel"; o.exp=Date.now(); });
+  rfNote(`⌛ ${ex.length} reserva(s) em "${esc(r.title)}" venceram (30 min sem pagamento) e os números voltaram a ficar livres: ${ex.map(o=>o.name).join(", ")}.`);
+  rfChanged(r,ex.map(o=>o.cid)); }); }
+// se a pessoa pagou depois do prazo: confirma mesmo assim, se os números ainda estiverem livres
+function rfRevive(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="cancel"||!o.exp||r.result) return;
+  const occ=rfOcc(r), bad=o.nums.filter(n=>occ.has(n));
+  if(bad.length){ showModal("Números já pegos",`Estes números já foram reservados por outra pessoa depois do prazo: <b>${bad.slice(0,30).join(", ")}</b>.<br>Faça uma venda manual com outros números para esta pessoa.`); return; }
+  o.st="paid"; o.pts=Date.now(); delete o.exp; sndCash(); rfChanged(r,[o.cid]); }
+setInterval(rfExpire,15000);
 function rfCancelOrder(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend") return; o.st="cancel"; rfChanged(r,[o.cid]); }
 // ---- venda física: o apresentador informa os dados da pessoa e os números
 function rfPhysForm(r,v,err){
@@ -1113,7 +1207,8 @@ function rfCard(r){
     <div><h2 style="margin:0">${esc(r.title)}</h2><div class="empty">${esc(r.desc||"")}</div><div style="margin-top:6px">${chip} <span class="chip">${r.n} números</span> <span class="chip">${r.scope==="sold"?"vale só para vendidos":"vale para todos"}</span></div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>
     <div style="margin-top:10px;font-weight:700">Vendidos: ${sold.size} · Aguardando: ${res.size} · Livres: ${avail} · Arrecadado: ${brl(total)}</div>${resTxt}
     <div class="confbtns">${btns}</div>
-    ${pend.length?`<h3 style="margin:14px 0 4px;font-family:'Baloo 2'">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b> quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
+    ${pend.length?`<h3 style="margin:14px 0 4px;font-family:'Baloo 2'">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b> quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small>${o.phys?"":`<br><small class="cd" data-h="1" data-ts="${o.ts}" style="color:var(--gold);font-weight:700">⏰ vence em ${cdTxt(o.ts)||"…"}</small>`}</span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
+    ${(()=>{ const ex=r.orders.filter(o=>o.st==="cancel"&&o.exp&&Date.now()-o.exp<864e5).slice(-10); return ex.length&&!r.result?`<div style="margin-top:10px"><h3 style="margin:14px 0 4px">⌛ Reservas vencidas nas últimas 24 h (${ex.length})</h3><p class="empty" style="margin:0 0 4px">Cancelada sozinha após 30 min sem pagamento. Se a pessoa pagou depois, confirme aqui.</p>`+ex.map(o=>`<div class="ord"><span>⌛ <b>${o.name}</b> · ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><button class="btn alt" data-a="rev" data-rf="${r.id}" data-oid="${o.oid}">✅ Pagou depois do prazo</button></div>`).join("")+"</div>":""; })()}
     <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map(b=>`<div class="ord"><span><b>${b.name}</b> · ${b.cpf?"CPF "+fmtCpf(b.cpf):"sem CPF"} · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 venda física":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.sort((x,y)=>x-y).join(", ")}</div></span></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
     <details class="rfd" data-rf="${r.id}" data-k="g" style="margin-top:8px" ${RF.op[r.id]?"open":""}><summary class="empty">🔢 Cartela de números</summary>${RF.op[r.id]?rfGrid(r):""}</details></div>`;
 }
@@ -1135,6 +1230,7 @@ $("rfList").addEventListener("click",e=>{
   const r=RF.list.find(x=>x.id===b.dataset.rf); if(!r) return; const a=b.dataset.a;
   if(a==="pay") rfPay(r,b.dataset.oid);
   else if(a==="cx") rfCancelOrder(r,b.dataset.oid);
+  else if(a==="rev") rfRevive(r,b.dataset.oid);
   else if(a==="phys") rfPhysForm(r);
   else if(a==="tog"){ r.open=!r.open; rfChanged(r,[]); }
   else if(a==="del"){ showModal("Excluir sorteio?",`<b>${esc(r.title)}</b> será apagado.`,()=>{ RF.list=RF.list.filter(x=>x.id!==r.id); if(rfLive()) hPub(rfTopic("rf/"+r.id),{id:r.id,del:1,ts:Date.now()}); rfSave(); rfRender(); },"Sim, excluir"); }

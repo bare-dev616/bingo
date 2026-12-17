@@ -92,7 +92,6 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
     <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
   <div class="banner" id="conn">Digite seu nome, CPF, telefone e o código da sala informado pelo apresentador.</div>
 </section>
-<div class="tabs hide" id="rfcTabs"><button data-t="open" class="on">🟢 Em aberto <span id="rfcTo"></span></button><button data-t="done">🏁 Finalizados <span id="rfcTd"></span></button></div>
 <div id="rfcList"></div>
 </div>
 
@@ -513,6 +512,23 @@ function rfOnRq(m){
   rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" (${brl(o.c)}) — aguardando pagamento.`);
   rfChanged(r,[cid]);
 }
+
+// ---- prazo de 30 min para pagar a reserva: contagem regressiva na tela
+const RES_MS=30*60*1000;
+function cdTxt(ts){ const l=ts+RES_MS-Date.now(); if(l<=0) return null; const m=Math.floor(l/60000), s=Math.floor(l%60000/1000); return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
+setInterval(()=>{ document.querySelectorAll(".cd[data-ts]").forEach(el=>{ const t=cdTxt(+el.dataset.ts);
+  el.textContent=el.dataset.h?(t?"⏰ vence em "+t:"⌛ vencendo…"):(t?"⏰ Pague em até "+t+" — depois disso a reserva é cancelada e os números ficam livres de novo.":"⌛ Prazo encerrado. Se você já pagou, avise o apresentador."); }); },1000);
+
+// reservas online sem pagamento há mais de 30 min são canceladas sozinhas (vendas manuais não vencem)
+function rfExpire(){ const now=Date.now(); RF.list.forEach(r=>{ if(r.result) return; const ex=r.orders.filter(o=>o.st==="pend"&&!o.phys&&o.ts&&now-o.ts>RES_MS); if(!ex.length) return;
+  ex.forEach(o=>{ o.st="cancel"; o.exp=Date.now(); });
+  rfNote(`⌛ ${ex.length} reserva(s) em "${esc(r.title)}" venceram (30 min sem pagamento) e os números voltaram a ficar livres: ${ex.map(o=>o.name).join(", ")}.`);
+  rfChanged(r,ex.map(o=>o.cid)); }); }
+// se a pessoa pagou depois do prazo: confirma mesmo assim, se os números ainda estiverem livres
+function rfRevive(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="cancel"||!o.exp||r.result) return;
+  const occ=rfOcc(r), bad=o.nums.filter(n=>occ.has(n));
+  if(bad.length){ showModal("Números já pegos",`Estes números já foram reservados por outra pessoa depois do prazo: <b>${bad.slice(0,30).join(", ")}</b>.<br>Faça uma venda manual com outros números para esta pessoa.`); return; }
+  o.st="paid"; o.pts=Date.now(); delete o.exp; sndCash(); rfChanged(r,[o.cid]); }
 function rfPay(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend"||r.result) return; o.st="paid"; o.pts=Date.now(); sndCash(); rfChanged(r,[o.cid]); }
 function rfCancelOrder(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend") return; o.st="cancel"; rfChanged(r,[o.cid]); }
 // ---- venda física
@@ -619,13 +635,14 @@ function rfCard(r){
   const chip=d?'<span class="chip ok">Sorteado</span>':r.open?'<span class="chip ok">Vendas abertas</span>':'<span class="chip off">Vendas fechadas</span>';
   const tiers=r.tiers.map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
   const resTxt=d&&!spin?`<div class="banner good">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":`Ganhador: <b>${d.name}</b>${d.cpf?" · CPF "+fmtCpf(d.cpf):""}${d.phys?" (venda física)":""}`}</div>`:"";
-  const btns=d?"":`<button class="btn" data-a="draw" data-rf="${r.id}">🎲 Sortear</button> <button class="btn alt" data-a="edit" data-rf="${r.id}">✏️ Editar valores</button> <button class="btn alt" data-a="phys" data-rf="${r.id}">🏪 Venda física</button> <button class="btn alt" data-a="tog" data-rf="${r.id}">${r.open?"🔒 Fechar vendas":"🔓 Abrir vendas"}</button>`+(r.orders.length?"":` <button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir</button>`);
+  const btns=d?(spin?"":`<button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir sorteio</button>`):`<button class="btn" data-a="draw" data-rf="${r.id}">🎲 Sortear</button> <button class="btn alt" data-a="edit" data-rf="${r.id}">✏️ Editar valores</button> <button class="btn alt" data-a="phys" data-rf="${r.id}">🏪 Venda física</button> <button class="btn alt" data-a="tog" data-rf="${r.id}">${r.open?"🔒 Fechar vendas":"🔓 Abrir vendas"}</button>`+(r.orders.length?"":` <button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir</button>`);
   return `<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div>
     <div><h2 style="margin:0">${esc(r.title)}</h2><div class="empty">${esc(r.desc||"")}</div><div style="margin-top:6px">${chip} <span class="chip">${r.n} números</span> <span class="chip">${r.scope==="sold"?"vale só para vendidos":"vale para todos"}</span></div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>
     ${salesBar(r.n,sold.size,res.size)}
     <div style="margin-top:8px;font-weight:700;text-align:center">Vendidos: ${sold.size} · Aguardando: ${res.size} · Livres: ${avail} de ${r.n} · Arrecadado: ${brl(total)}</div>${resTxt}
     <div class="confbtns">${btns}</div>
-    ${pend.length?`<h3 style="margin:14px 0 4px">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b>${o.phys?" (manual)":""} quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="rco" data-rf="${r.id}" data-oid="${o.oid}">🧾</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
+    ${pend.length?`<h3 style="margin:14px 0 4px">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b>${o.phys?" (manual)":""} quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small>${o.phys?"":`<br><small class="cd" data-h="1" data-ts="${o.ts}" style="color:var(--gold);font-weight:700">⏰ vence em ${cdTxt(o.ts)||"…"}</small>`}</span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="rco" data-rf="${r.id}" data-oid="${o.oid}">🧾</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
+    ${(()=>{ const ex=r.orders.filter(o=>o.st==="cancel"&&o.exp&&Date.now()-o.exp<864e5).slice(-10); return ex.length&&!r.result?`<div style="margin-top:10px"><h3 style="margin:14px 0 4px">⌛ Reservas vencidas nas últimas 24 h (${ex.length})</h3><p class="empty" style="margin:0 0 4px">Cancelada sozinha após 30 min sem pagamento. Se a pessoa pagou depois, confirme aqui.</p>`+ex.map(o=>`<div class="ord"><span>⌛ <b>${o.name}</b> · ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><button class="btn alt" data-a="rev" data-rf="${r.id}" data-oid="${o.oid}">✅ Pagou depois do prazo</button></div>`).join("")+"</div>":""; })()}
     <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map((b,i)=>`<div class="ord"><span style="flex:1;min-width:200px"><b>${b.name}</b>${b.tel?" · 📞 "+fmtTel(b.tel):""} · ${b.cpf?"CPF "+fmtCpf(b.cpf):"sem CPF"} · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 manual":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.slice().sort((x,y)=>x-y).join(", ")}</div></span><button class="btn alt" data-a="rcb" data-rf="${r.id}" data-i="${i}">🧾 Comprovante</button></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
     <details class="rfd" data-rf="${r.id}" data-k="g" style="margin-top:8px" ${RF.op[r.id]?"open":""}><summary class="empty">🔢 Cartela de números</summary>${RF.op[r.id]?rfGrid(r):""}</details></div>`;
 }
@@ -649,13 +666,20 @@ $("rfList").addEventListener("click",e=>{
   const b=e.target.closest("button[data-a]"); if(!b) return;
   const r=RF.list.find(x=>x.id===b.dataset.rf); if(!r) return; const a=b.dataset.a;
   if(a==="pay"){ rfPay(r,b.dataset.oid); const o=r.orders.find(x=>x.oid===b.dataset.oid); if(o&&o.st==="paid"&&o.phys) rcShow(rcOrder(r,o),"✅ Pagamento confirmado"); }
+  else if(a==="rev") rfRevive(r,b.dataset.oid);
   else if(a==="rco"){ const o=r.orders.find(x=>x.oid===b.dataset.oid); if(o) rcShow(rcOrder(r,o)); }
   else if(a==="rcb"){ const bu=rfBuyers(r)[+b.dataset.i]; if(bu) rcShow(rcBuyer(r,bu)); }
   else if(a==="cx") rfCancelOrder(r,b.dataset.oid);
   else if(a==="phys") rfPhysForm(r);
   else if(a==="edit") rfEditor(r);
   else if(a==="tog"){ r.open=!r.open; rfChanged(r,[]); }
-  else if(a==="del") showModal("Excluir sorteio?",`<b>${esc(r.title)}</b> será apagado.`,()=>{ RF.list=RF.list.filter(x=>x.id!==r.id); hPub("rf/"+r.id,{id:r.id,del:1,ts:Date.now()}); rfSave(); rfRender(); },"Sim, excluir");
+  else if(a==="del"){
+    const nb=r.orders.filter(o=>o.st==="paid").length;
+    showModal("🗑️ Excluir sorteio?",`<b>${esc(r.title)}</b>${r.result?" · número sorteado "+r.result.num:""}<br><br>${nb?`⚠️ A lista de compradores, os números vendidos e os comprovantes deste sorteio também serão apagados e <b>não dá para desfazer</b>.<br><br>Se quiser guardar o histórico, faça antes um <b>💾 Salvar backup</b> (em Servidor e backup).`:"Não dá para desfazer."}<br><br>Ele também some da tela dos jogadores.`,()=>{
+      const cids=[...new Set(r.orders.map(o=>o.cid).filter(Boolean))];
+      RF.list=RF.list.filter(x=>x.id!==r.id); hPub("rf/"+r.id,{id:r.id,del:1,ts:Date.now()}); cids.forEach(rfPubMine); rfSave(); rfRender(); renderPlayers(); sndTick();
+    },"Sim, excluir");
+  }
   else if(a==="draw"){ const pend=r.orders.filter(o=>o.st==="pend").length;
     showModal("🎲 Sortear agora?",`<b>${esc(r.title)}</b><br><br>⚠️ Depois de sorteado, o resultado <b>não poderá ser refeito nem alterado</b>.<br>${pend?`<br>${pend} pedido(s) aguardando pagamento ficam de fora e serão cancelados.<br>`:""}<br>${r.scope==="sold"?"Vale só para números já pagos.":"Vale para todos os números; pode não haver ganhador."}`,()=>rfDraw(r.id),"Sim, sortear"); }
 });
@@ -682,6 +706,7 @@ document.querySelector("#vHost").addEventListener("input",e=>{
 });
 // a cada 60 s o apresentador publica tudo de novo, assinado: se alguém sobrescrever algo no servidor, se corrige sozinho
 setInterval(()=>{ if(hLive()){ pubState(); rfPublishAll(); } },60000);
+setInterval(()=>{ if(H.started) rfExpire(); },15000);
 // ---- backup: guarda sorteios, vendas e chaves num arquivo
 $("hBk").onclick=()=>{
   const data={v:1,app:"sorte",ts:Date.now(),H:{server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej},RF:{list:RF.list,seen:[...RF.seen],rsp:RF.rsp,notes:RF.notes}};
@@ -805,7 +830,7 @@ function rfcCard(r){
   const avail=r.n-r._s.size-r._r.size, spin=RFC.anim[r.id]&&RFC.anim[r.id]>Date.now();
   const tiers=r.tiers.map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
   let h=`<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div><div><h2 style="margin:0">${esc(r.t)}</h2><div class="empty">${esc(r.d||"")}</div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>`;
-  h+=salesBar(r.n,r._s.size,r._r.size)+`<div style="margin-top:8px;font-weight:700;text-align:center">Disponíveis: ${avail} de ${r.n}</div>`;
+  if(!d) h+=`<div style="margin-top:8px;font-weight:700;text-align:center">Disponíveis: ${avail} de ${r.n}</div>`;
   if(RFC.msg[r.id]) h+=`<div class="banner ${/^✅/.test(RFC.msg[r.id])?"good":"warn"}">${RFC.msg[r.id]}</div>`;
   if(c.size) h+=`<div class="banner good">✅ Seus números (${c.size}): <span style="font-weight:400">${[...c].sort((a,b)=>a-b).join(", ")}</span><div><button class="btn alt" style="margin-top:8px" data-a="rcm" data-id="${r.id}">🧾 Meu comprovante</button></div></div>`;
   if(d&&!spin){ const mine=d.wc&&d.wc===S.cid; h+=`<div class="banner ${mine?"good":""}">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(d.w)+"</b>"}${mine?" 🎉 É você!":""}</div>`; }
@@ -813,6 +838,7 @@ function rfcCard(r){
     const code=S.pix&&S.pix.k?pixPayload(S.pix.k,S.pix.n||"SORTEIO",S.pix.c||"BRASIL",o.c/100,"S"+o.o):"";
     h+=`<div class="pay"><b>⏳ Aguardando pagamento: ${o.n.length} número(s) · ${brl(o.c)}</b>
       <div class="empty" style="margin:6px 0">Números reservados para você: ${o.n.slice(0,40).join(", ")}${o.n.length>40?"…":""}. Pague com o PIX e aguarde o apresentador confirmar.</div>
+      ${o.ts?`<div class="cd banner warn" data-ts="${o.ts}" style="margin:6px 0">${cdTxt(o.ts)?"⏰ Pague em até "+cdTxt(o.ts):"⌛ Prazo encerrado."}</div>`:""}
       ${code?`<div class="qr" id="qrr-${o.o}"></div><textarea readonly id="ccr-${o.o}">${code}</textarea>`:'<div class="banner warn">O apresentador ainda não configurou o PIX.</div>'}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${code?`<button class="btn" data-a="copy" data-o="${o.o}">Copiar PIX copia e cola</button>`:""}<button class="btn alt" data-a="rcp" data-id="${r.id}" data-o="${o.o}">🧾 Comprovante da reserva</button><button class="btn alt" data-a="cx" data-id="${r.id}" data-o="${o.o}">Cancelar reserva</button></div></div>`;
   });
@@ -841,17 +867,12 @@ function rfcRender(){
   const el=$("rfcList"); if(!el||$("vPlayer").classList.contains("hide")) return;
   const a=document.activeElement; if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)){ RFC.dirty=true; return; }
   RFC.dirty=false;
-  $("rfcTabs").classList.toggle("hide",!S.joined);
   if(!S.joined){ el.innerHTML=""; return; }
-  const done=r=>!!r.dr&&!(RFC.anim[r.id]>Date.now()), tab=RFC.tab||"open", all=Object.values(RFC.list);
-  const op=all.filter(r=>!done(r)).sort((x,y)=>(y.ct||0)-(x.ct||0)), fi=all.filter(done).sort((x,y)=>(y.dr.ts||0)-(x.dr.ts||0));
-  $("rfcTo").textContent=`(${op.length})`; $("rfcTd").textContent=`(${fi.length})`;
-  $("rfcTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
-  const list=tab==="done"?fi:op;
-  el.innerHTML=list.map(rfcCard).join("")||`<div class="card"><p class="empty" style="margin:0">${tab==="done"?"Nenhum sorteio finalizado ainda.":all.length?"Nenhum sorteio em aberto agora. Veja os resultados na aba Finalizados.":"Nenhum sorteio disponível por enquanto."}</p></div>`;
+  // o jogador só vê os sorteios em aberto; o histórico dos finalizados fica só com o apresentador
+  const list=Object.values(RFC.list).filter(r=>!r.dr||RFC.anim[r.id]>Date.now()).sort((x,y)=>(y.ct||0)-(x.ct||0));
+  el.innerHTML=list.map(rfcCard).join("")||'<div class="card"><p class="empty" style="margin:0">Nenhum sorteio em aberto agora.</p></div>';
   list.forEach(r=>(((RFC.mine.rf||{})[r.id]||{}).p||[]).forEach(o=>{ const q=$("qrr-"+o.o); if(!q) return; if(window.QRCode&&S.pix&&S.pix.k){ try{ new QRCode(q,{text:pixPayload(S.pix.k,S.pix.n||"SORTEIO",S.pix.c||"BRASIL",o.c/100,"S"+o.o),width:170,height:170}); }catch(e){ q.remove(); } } else q.remove(); }));
 }
-$("rfcTabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-t]"); if(!b) return; RFC.tab=b.dataset.t; sndTick(); rfcRender(); });
 function rfcWin(m){
   ovMode="win"; $("winBig").innerHTML="PARABÉNS!<br>VOCÊ GANHOU!"; $("winSub").innerHTML=`${esc(m.t)}<br>Número sorteado: <b>${m.dr.num}</b>`;
   $("winOv").classList.remove("hide"); fireworks(true); sndWin(); setTimeout(()=>say("Parabéns! Você ganhou o sorteio!"),1300);
@@ -870,7 +891,7 @@ function rfOnMsg(tp,p){
       RFC.anim[id]=Date.now()+2600; sndSpin(2.4); { const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); } rfcRender();
       setTimeout(()=>{ const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); RFC.buy[id]=false; rfcRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+m.dr.num),400); if(mine){ rfWonAdd(key); setTimeout(()=>rfcWin(m),1200); }
         else { if(rfcMineSets(m).c.size) setTimeout(sndLose,1000);
-          showModal("🎯 Sorteio finalizado",`<b>${esc(m.t)}</b><div style="font-family:'Baloo 2';font-size:3.2rem;font-weight:800;color:var(--gold);line-height:1.2;margin:8px 0">${m.dr.num}</div>${m.dr.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(m.dr.w)+"</b>"}<br><br><small class="empty">O resultado fica na aba 🏁 Finalizados.</small>`); }
+          showModal("🎯 Sorteio finalizado",`<b>${esc(m.t)}</b><div style="font-family:'Baloo 2';font-size:3.2rem;font-weight:800;color:var(--gold);line-height:1.2;margin:8px 0">${m.dr.num}</div>${m.dr.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(m.dr.w)+"</b>"}`); }
       },2600);
     }else if(mine&&!rfWon.has(key)){ rfWonAdd(key); setTimeout(()=>rfcWin(m),600); }
   }
