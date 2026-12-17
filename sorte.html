@@ -92,6 +92,7 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
     <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
   <div class="banner" id="conn">Digite seu nome, CPF, telefone e o código da sala informado pelo apresentador.</div>
 </section>
+<div class="tabs hide" id="rfcTabs"><button data-t="open" class="on">🟢 Em aberto <span id="rfcTo"></span></button><button data-t="done">🏁 Finalizados <span id="rfcTd"></span></button></div>
 <div id="rfcList"></div>
 </div>
 
@@ -123,6 +124,7 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
   <h2>🍀 Sorteios</h2>
   <button class="btn" id="rfNewBtn">➕ Novo sorteio</button>
   <div id="rfNotes" style="margin-top:8px"></div>
+  <div class="tabs" id="rfTabs" style="margin-top:12px"><button data-t="open" class="on">🟢 Em aberto <span id="rfTo"></span></button><button data-t="done">🏁 Finalizados <span id="rfTd"></span></button></div>
 </section>
 <div id="rfList"></div>
 </div>
@@ -599,7 +601,9 @@ function rfDraw(id){
   RF.anim[r.id]=Date.now()+2600;
   rfChanged(r,[...new Set(r.orders.map(o=>o.cid).filter(Boolean))]);
   sndSpin(2.4);
-  setTimeout(()=>{ rfRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+num+(w?". Ganhador: "+w.name:". Sem ganhador")),400); if(w) setTimeout(sndWin,900); },2600);
+  setTimeout(()=>{ rfRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+num+(w?". Ganhador: "+w.name:". Sem ganhador")),400); if(w) setTimeout(sndWin,900);
+    showModal("🎯 Sorteio finalizado",`<b>${esc(r.title)}</b><div style="font-family:'Baloo 2';font-size:3.2rem;font-weight:800;color:var(--gold);line-height:1.2;margin:8px 0">${num}</div>${w?`Ganhador: <b>${w.name}</b>${w.tel?"<br>📞 "+fmtTel(w.tel):""}${w.cpf?"<br>CPF "+fmtCpf(w.cpf):""}${w.phys?"<br>(venda manual)":""}`:"Nenhum comprador com este número."}<br><br><small class="empty">O sorteio foi para a aba 🏁 Finalizados.</small>`);
+  },2600);
 }
 // ---- tela
 function rfBuyers(r){ const by=new Map(); r.orders.filter(o=>o.st==="paid").forEach(o=>{ const k=(o.cpf||"")+"|"+nk(o.name); const b=by.get(k)||{name:o.name,cpf:o.cpf,tel:"",nums:[],c:0,phys:false,ts:0,oids:[]}; b.nums.push(...o.nums); b.c+=o.c; b.oids.push(o.oid); b.ts=Math.max(b.ts,o.pts||o.ts); if(o.tel&&!b.tel) b.tel=o.tel; if(o.phys) b.phys=true; by.set(k,b); }); return [...by.values()].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")); }
@@ -629,8 +633,15 @@ function rfRender(){
   if($("vHost").classList.contains("hide")) return;
   $("rfNotes").innerHTML=RF.notes.slice(-6).reverse().map(n=>`<div class="banner">🔔 ${hhmm(n.t)} · ${n.x}</div>`).join("")+(RF.notes.length?'<button class="btn alt" id="rfNotesClr" style="margin-top:8px;padding:6px 12px;font-size:.9rem">Limpar avisos</button>':"");
   const a=document.activeElement; if(a&&$("rfList").contains(a)&&/INPUT|SELECT/.test(a.tagName)) return;
-  $("rfList").innerHTML=RF.list.slice().sort((x,y)=>y.created-x.created).map(rfCard).join("")||'<div class="card"><p class="empty" style="margin:0">Nenhum sorteio criado ainda. Toque em “Novo sorteio”.</p></div>';
+  // sorteio já sorteado vai para a aba Finalizados (depois que o globo para de girar)
+  const done=r=>!!r.result&&!(RF.anim[r.id]>Date.now()), tab=RF.tab||"open";
+  const op=RF.list.filter(r=>!done(r)).sort((x,y)=>y.created-x.created), fi=RF.list.filter(done).sort((x,y)=>y.result.ts-x.result.ts);
+  $("rfTo").textContent=`(${op.length})`; $("rfTd").textContent=`(${fi.length})`;
+  $("rfTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const list=tab==="done"?fi:op;
+  $("rfList").innerHTML=list.map(rfCard).join("")||`<div class="card"><p class="empty" style="margin:0">${tab==="done"?"Nenhum sorteio finalizado ainda.":RF.list.length?"Nenhum sorteio em aberto. Os já sorteados estão na aba Finalizados.":"Nenhum sorteio criado ainda. Toque em “Novo sorteio”."}</p></div>`;
 }
+$("rfTabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-t]"); if(!b) return; RF.tab=b.dataset.t; sndTick(); rfRender(); window.scrollTo({top:$("rfTabs").getBoundingClientRect().top+scrollY-10,behavior:"smooth"}); });
 $("rfList").addEventListener("click",e=>{
   const nb=e.target.closest(".nb");
   if(nb){ const r=RF.list.find(x=>x.id===nb.dataset.rf), n=+nb.dataset.n, o=r&&rfOcc(r).get(n);
@@ -830,11 +841,17 @@ function rfcRender(){
   const el=$("rfcList"); if(!el||$("vPlayer").classList.contains("hide")) return;
   const a=document.activeElement; if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)){ RFC.dirty=true; return; }
   RFC.dirty=false;
+  $("rfcTabs").classList.toggle("hide",!S.joined);
   if(!S.joined){ el.innerHTML=""; return; }
-  const list=Object.values(RFC.list).sort((x,y)=>(y.ct||0)-(x.ct||0));
-  el.innerHTML=list.map(rfcCard).join("")||'<div class="card"><p class="empty" style="margin:0">Nenhum sorteio disponível por enquanto.</p></div>';
+  const done=r=>!!r.dr&&!(RFC.anim[r.id]>Date.now()), tab=RFC.tab||"open", all=Object.values(RFC.list);
+  const op=all.filter(r=>!done(r)).sort((x,y)=>(y.ct||0)-(x.ct||0)), fi=all.filter(done).sort((x,y)=>(y.dr.ts||0)-(x.dr.ts||0));
+  $("rfcTo").textContent=`(${op.length})`; $("rfcTd").textContent=`(${fi.length})`;
+  $("rfcTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const list=tab==="done"?fi:op;
+  el.innerHTML=list.map(rfcCard).join("")||`<div class="card"><p class="empty" style="margin:0">${tab==="done"?"Nenhum sorteio finalizado ainda.":all.length?"Nenhum sorteio em aberto agora. Veja os resultados na aba Finalizados.":"Nenhum sorteio disponível por enquanto."}</p></div>`;
   list.forEach(r=>(((RFC.mine.rf||{})[r.id]||{}).p||[]).forEach(o=>{ const q=$("qrr-"+o.o); if(!q) return; if(window.QRCode&&S.pix&&S.pix.k){ try{ new QRCode(q,{text:pixPayload(S.pix.k,S.pix.n||"SORTEIO",S.pix.c||"BRASIL",o.c/100,"S"+o.o),width:170,height:170}); }catch(e){ q.remove(); } } else q.remove(); }));
 }
+$("rfcTabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-t]"); if(!b) return; RFC.tab=b.dataset.t; sndTick(); rfcRender(); });
 function rfcWin(m){
   ovMode="win"; $("winBig").innerHTML="PARABÉNS!<br>VOCÊ GANHOU!"; $("winSub").innerHTML=`${esc(m.t)}<br>Número sorteado: <b>${m.dr.num}</b>`;
   $("winOv").classList.remove("hide"); fireworks(true); sndWin(); setTimeout(()=>say("Parabéns! Você ganhou o sorteio!"),1300);
@@ -851,7 +868,10 @@ function rfOnMsg(tp,p){
     const key=id+"|"+m.dr.ts, mine=m.dr.wc&&m.dr.wc===S.cid;
     if(old&&!old.dr){ // o sorteio aconteceu agora: globo girando e depois o número
       RFC.anim[id]=Date.now()+2600; sndSpin(2.4); { const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); } rfcRender();
-      setTimeout(()=>{ const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); RFC.buy[id]=false; rfcRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+m.dr.num),400); if(mine){ rfWonAdd(key); setTimeout(()=>rfcWin(m),1200); } else if(rfcMineSets(m).c.size) setTimeout(sndLose,1000); },2600);
+      setTimeout(()=>{ const ae=document.activeElement; if(ae&&$("rfcList").contains(ae)) ae.blur(); RFC.buy[id]=false; rfcRender(); sndDrop(); setTimeout(()=>say("Número sorteado: "+m.dr.num),400); if(mine){ rfWonAdd(key); setTimeout(()=>rfcWin(m),1200); }
+        else { if(rfcMineSets(m).c.size) setTimeout(sndLose,1000);
+          showModal("🎯 Sorteio finalizado",`<b>${esc(m.t)}</b><div style="font-family:'Baloo 2';font-size:3.2rem;font-weight:800;color:var(--gold);line-height:1.2;margin:8px 0">${m.dr.num}</div>${m.dr.none?"Nenhum comprador com este número.":"Ganhador: <b>"+esc(m.dr.w)+"</b>"}<br><br><small class="empty">O resultado fica na aba 🏁 Finalizados.</small>`); }
+      },2600);
     }else if(mine&&!rfWon.has(key)){ rfWonAdd(key); setTimeout(()=>rfcWin(m),600); }
   }
   const sel=RFC.sel[id];
