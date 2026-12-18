@@ -136,8 +136,9 @@ const sameKey=(a,b)=>!!a&&!!b&&a.x===b.x&&a.y===b.y;
 const pubJwk=k=>({kty:"EC",crv:"P-256",x:k.x,y:k.y});
 // impressão digital da sala: junta a chave do CPF e a chave de assinatura (vai no link)
 async function roomFp(pk,spk){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([pk.n,spk.x,spk.y])))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
-// ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
-const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+// ---------- cliente MQTT mínimo (WebSocket) para o servidor de mensagens (barezone.tech)
+const DEFAULT_SRV="wss://barezone.tech/mqtt";
+const fixSrv=s=>(!s||/hivemq\.com|ntfy\.sh/i.test(s))?DEFAULT_SRV:String(s).replace(/\/+$/,"");
 const isMq=u=>/^wss?:\/\//i.test(u);
 function MqClient(url,onMsg,onState,will){
   const enc=new TextEncoder(),dec=new TextDecoder();
@@ -212,7 +213,7 @@ function fireworks(on){
 
 // ---------- estado vindo do globo (só vale com a assinatura do apresentador)
 const q=new URLSearchParams(location.search);
-const ROOM=(q.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,""), LK=(q.get("k")||"").toLowerCase().replace(/[^0-9a-f]/g,""), SRV=q.get("servidor")||DEFAULT_SRV;
+const ROOM=(q.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,""), LK=(q.get("k")||"").toLowerCase().replace(/[^0-9a-f]/g,""), SRV=fixSrv(q.get("servidor"));
 const T={sid:"",round:0,drawn:[],stTs:0,bingoKey:"",first:true,ovT:0};
 let trust=""; try{ trust=JSON.parse(localStorage.getItem("bingo_telao_trust")||"{}")[ROOM]||""; }catch(e){}
 function msg(t){ $("msg").textContent=t||""; }
