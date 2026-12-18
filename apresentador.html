@@ -116,11 +116,7 @@ body.v-sorte .vb{display:none!important}
   <details style="margin-top:8px"><summary class="empty">Servidor</summary>
     <div style="margin-top:8px"><input id="rServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
   <div class="row" style="margin-top:10px">
-    <div><label for="rPrice">Preço por cartela (R$)</label><input id="rPrice" type="number" min="0" step="0.5" placeholder="0 = grátis"></div>
     <div><label for="rCm">Modo das cartelas (vale para o bingo inteiro)</label><select id="rCm"><option value="u">Modo 2 · Cartela única que dura o bingo inteiro</option><option value="r">Modo 1 · Cartela consumida por rodada (saldo)</option></select><small class="empty" id="rCmSt"></small></div>
-    <div><label for="rPix">Chave PIX (celular: +5511999999999)</label><input id="rPix" placeholder="CPF, e-mail, celular ou chave aleatória"></div>
-    <div><label for="rPixName">Nome do recebedor</label><input id="rPixName" maxlength="25"></div>
-    <div><label for="rPixCity">Cidade</label><input id="rPixCity" maxlength="15"></div>
   </div>
   <div class="row" style="margin-top:10px">
     <div><label for="rLink">Endereço onde você hospedou o bingo-cartelas.html</label><input id="rLink" placeholder="https://seusite.com/bingo-cartelas.html"></div>
@@ -158,20 +154,19 @@ body.v-sorte .vb{display:none!important}
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="stOn" style="width:auto"> Usar prêmios por etapa</label>
     <div id="stList"></div>
     <button class="btn alt" id="stAdd" style="margin-top:6px">➕ Adicionar etapa</button>
-    <p class="empty" id="stHelp" style="margin:6px 0 0">Ex.: 1ª etapa <b>Somente linha</b> — R$ 50 · 2ª etapa <b>Cartela cheia</b> — R$ 200. Quando o bingo de uma etapa é confirmado, o jogo continua com a próxima sem limpar as bolas. Ligar/desligar e adicionar/remover etapas só antes da primeira bola.</p>
+    <p class="empty" id="stHelp" style="margin:6px 0 0">Ex.: 1ª etapa <b>Somente linha</b> — brinde · 2ª etapa <b>Cartela cheia</b> — prêmio principal. Quando o bingo de uma etapa é confirmado, o jogo continua com a próxima sem limpar as bolas. Ligar/desligar e adicionar/remover etapas só antes da primeira bola.</p>
   </details>
 </section>
 
 <section class="card" id="buy" style="display:none">
-  <h2>Comprar cartelas</h2>
+  <h2>Cartelas avulsas</h2>
   <div class="row">
     <div><label for="who">Nome do jogador (opcional)</label><input id="who" placeholder="Nome"></div>
     <div><label for="qty">Quantidade</label><input id="qty" type="number" min="1" max="500" value="1"></div>
-    <div><label for="price">Valor por cartela (R$)</label><input id="price" type="number" min="0" step="0.5" value="5"></div>
     <div><label for="fill">Preenchimento automático</label><select id="fill"><option value="1">Ligado</option><option value="0">Desligado (marcar no clique)</option></select></div>
-    <button class="btn" id="buyBtn">Comprar</button>
+    <button class="btn" id="buyBtn">Adicionar</button>
   </div>
-  <p class="empty" id="sales">Nenhuma cartela vendida ainda.</p>
+  <p class="empty" id="sales">Nenhuma cartela registrada ainda.</p>
 </section>
 
 <section class="card">
@@ -248,11 +243,7 @@ body.v-sorte .vb{display:none!important}
   <div class="row"><div><label for="nfT">Nome do sorteio</label><input id="nfT" placeholder="Ex.: Rifa da cesta de Natal" maxlength="60"></div>
     <div><label for="nfD">Descrição ou valor do prêmio</label><input id="nfD" placeholder="Ex.: Cesta + R$ 500,00" maxlength="120"></div></div>
   <div class="row" style="margin-top:10px"><div><label for="nfN">Quantidade de números (300 a 10.000)</label><input id="nfN" type="number" min="300" max="10000" value="500"></div>
-    <div><label for="nfS">O sorteio vale para</label><select id="nfS"><option value="sold">Só números vendidos e pagos</option><option value="all">Todos os números (pode não ter ganhador)</option></select></div></div>
-  <h3 style="margin:14px 0 4px;font-family:'Baloo 2'">Valores</h3>
-  <div class="row"><div><label for="nfV1">Valor de 1 número (R$)</label><input id="nfV1" inputmode="decimal" placeholder="10,00"></div></div>
-  <div id="nfTiers"></div>
-  <button class="btn alt" id="nfAdd" style="margin-top:10px">➕ Outro valor (ex.: 5 números por R$ 20,00)</button>
+    <div><label for="nfS">O sorteio vale para</label><select id="nfS"><option value="sold">Só números confirmados</option><option value="all">Todos os números (pode não ter ganhador)</option></select></div></div>
   <div class="confbtns"><button class="btn" id="nfOk">Criar sorteio</button><button class="btn alt" id="nfNo">Cancelar</button></div>
   <p class="empty" id="nfErr" style="color:var(--O)"></p>
 </section>
@@ -273,7 +264,7 @@ const COL=["B","I","N","G","O"], COLORS=["#3d8bff","#ff5d73","#f5f5f5","#2fc98e"
 const $=id=>document.getElementById(id);
 let mode="globo", drawn=[], cards=[], bingos=[], spinning=false, timer=null, sold=0, revenue=0, round=1, gen=0, onOk=null, conf=null, ended=false, bingosLeft=null;
 const letter=n=>COL[Math.min(4,Math.floor((n-1)/15))];
-const FIELDS=["prize","win","auto","fill","qty","price"];
+const FIELDS=["prize","win","auto","fill","qty"];
 
 // ---- salvar / recuperar (continua se fechar o programa ou faltar luz)
 function save(){
@@ -317,13 +308,13 @@ function makeCard(){
   c[2][2]=0; return c; // 0 = espaço livre
 }
 function salesText(){
-  $("sales").textContent=sold?`${sold} cartela(s) vendida(s) · Arrecadado: R$ ${revenue.toFixed(2).replace(".",",")}`:"Nenhuma cartela vendida ainda.";
+  $("sales").textContent=sold?`${sold} cartela(s) registrada(s)`:"Nenhuma cartela registrada ainda.";
 }
 function buy(){
   const q=Math.max(1,Math.min(500,parseInt($("qty").value)||1));
   const who=$("who").value.trim()||"Jogador";
   for(let i=0;i<q;i++) cards.push({id:cards.length+1,who,g:makeCard(),auto:$("fill").value=="1",m:new Set()});
-  const p=parseFloat($("price").value)||0; sold+=q; revenue+=q*p;
+  sold+=q;
   salesText(); renderCards(); save();
 }
 $("buyBtn").onclick=buy;
@@ -351,7 +342,7 @@ function renderCards(){
     }
     const head=COL.map((l,i)=>`<b style="background:${COLORS[i]};color:${i==2?"#222":"#fff"}">${l}</b>`).join("");
     return `<div class="cart ${wins(c)?"win":""} ${c.auto?"":"man"}"><h3><span>#${c.id}${wins(c)?" 🏆":""}</span><span>${c.who}</span></h3><div class="grid">${head}${cells}</div></div>`;
-  }).join("")||'<span class="empty">Compre cartelas para começar.</span>';
+  }).join("")||'<span class="empty">Adicione cartelas para começar.</span>';
 }
 $("cards").onclick=e=>{
   const t=e.target, id=+t.dataset.c, v=+t.dataset.v;
@@ -624,7 +615,7 @@ $("bkBtn").onclick=()=>{
   for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(/^bingo_/.test(k)) data.keys[k]=localStorage.getItem(k); }
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), a=document.createElement("a");
   a.href=url; a.download="backup-bingo-"+new Date().toISOString().slice(0,10)+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
-  showModal("💾 Backup salvo","O arquivo foi para a pasta <b>Downloads</b> do celular. Guarde em lugar seguro e <b>não envie para ninguém</b>: ele tem a chave de segurança da sala e os dados das vendas.<br><br>Para voltar tudo como estava (até em outro celular): <b>📂 Restaurar backup</b>.");
+  showModal("💾 Backup salvo","O arquivo foi para a pasta <b>Downloads</b> do celular. Guarde em lugar seguro e <b>não envie para ninguém</b>: ele tem a chave de segurança da sala e os dados dos pedidos.<br><br>Para voltar tudo como estava (até em outro celular): <b>📂 Restaurar backup</b>.");
 };
 $("rsBtn").onclick=()=>$("rsFile").click();
 $("rsFile").onchange=async e=>{
@@ -641,7 +632,7 @@ $("rsFile").onchange=async e=>{
     location.reload();
   },"Restaurar");
 };
-$("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, vendas e todo o histórico de bingos. Não dá para desfazer.",zero,"Sim, zerar tudo");
+$("zeroBtn").onclick=()=>showModal("Zerar sistema","Isso apaga bolas, cartelas, pedidos e todo o histórico de bingos. Não dá para desfazer.",zero,"Sim, zerar tudo");
 
 // ---------- sala online: este sistema é o globo único; os jogadores acompanham
 const RKEY="bingo_sala_v1";
@@ -758,9 +749,9 @@ function onOrder(m){
 }
 function renderOrders(){
   const pend=R.orders.filter(o=>o.status=="pend").length, got=R.orders.filter(o=>o.status=="paid").reduce((a,o)=>a+o.amount,0);
-  $("orders").innerHTML=R.orders.length?`<h3 style="margin:0 0 4px;font-family:'Baloo 2'">Pedidos de cartelas (PIX) · ${pend} aguardando · recebido ${money(got)}</h3>`+
-    R.orders.slice().reverse().map(o=>`<div class="ord"><span><b>${o.name}</b> · ${o.qty} cartela(s) · ${money(o.amount)}</span><span>${
-      o.status=="paid"?"✅ pago":o.status=="cancel"?"✖ cancelado":`<button class="btn" data-a="pay" data-oid="${o.oid}">Pagamento recebido</button> <button class="btn alt" data-a="cancel" data-oid="${o.oid}">Cancelar</button>`}</span></div>`).join(""):"";
+  $("orders").innerHTML=R.orders.length?`<h3 style="margin:0 0 4px;font-family:'Baloo 2'">Pedidos de cartelas · ${pend} aguardando autorização</h3>`+
+    R.orders.slice().reverse().map(o=>`<div class="ord"><span><b>${o.name}</b> · ${o.qty} cartela(s)</span><span>${
+      o.status=="paid"?"✅ autorizado":o.status=="cancel"?"✖ recusado":`<button class="btn" data-a="pay" data-oid="${o.oid}">✅ Autorizar</button> <button class="btn alt" data-a="cancel" data-oid="${o.oid}">Recusar</button>`}</span></div>`).join(""):"";
 }
 $("orders").onclick=e=>{
   const b=e.target.closest("button"); if(!b) return;
@@ -781,9 +772,9 @@ $("rCm").onchange=()=>{
   $("mNo").onclick=()=>{ $("modal").classList.remove("on"); onOk=null; cmUI(); };
 };
 $("room").addEventListener("input",e=>{
-  if(!["rPrice","rPix","rPixName","rPixCity","rLink"].includes(e.target.id)) return;
+  if(!["rLink"].includes(e.target.id)) return;
   R.link=$("rLink").value.trim();
-  R.price=Math.max(0,parseFloat($("rPrice").value)||0); R.pk=$("rPix").value.trim(); R.pn=$("rPixName").value.trim(); R.pc=$("rPixCity").value.trim();
+  R.price=0; R.pk=""; R.pn=""; R.pc="";
   saveRoom(); pub();
 });
 const rnd=(a,n)=>{const u=crypto.getRandomValues(new Uint32Array(n));return Array.from(u,x=>a[x%a.length]).join("")};
@@ -800,7 +791,7 @@ function roomUI(msg){
 function roomState(){
   const b=bingos[bingos.length-1];
   return {t:"s",sid:R.sid,round,drawn,prize:$("prize").value.trim(),rule:$("win").value,paused:!!conf,ended,st:stActive()?stg:0,ns:stActive()?stages.length:0,sl:stActive()?stages.map(s=>({w:s.w,p:s.p})):null,
-          price:R.price,pix:R.pk?{k:R.pk,n:R.pn,c:R.pc}:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,spk:R.sk?pubJwk(R.sk.pub):null,rej:R.rej.slice(-60),cm:R.cm,
+          price:0,pix:null,paid:R.paid.slice(-150),ban:R.ban.slice(-100).map(b=>({c:b.c,n:b.n})),pk:R.kp?R.kp.pub:null,spk:R.sk?pubJwk(R.sk.pub):null,rej:R.rej.slice(-60),cm:R.cm,
           bingo:b?{n:b.n,who:b.who,status:b.status||"",note:b.note||"",wc:b.wc||[],r:b.r||1,prize:b.prize||"",st:b.st||""}:null};
 }
 function pub(){ if(!R.on) return; clearTimeout(R.tm); R.tm=setTimeout(doPub,250); }
@@ -930,12 +921,12 @@ function renderPres(){
   const cnt={}; ent.forEach(([,p])=>{ if(p.cpf) cnt[p.cpf]=(cnt[p.cpf]||0)+1; });
   $("presNames").innerHTML=!isMq(R.server)?'<span class="empty">A lista de jogadores funciona com o servidor padrão (wss://…).</span>':
     ent.length?ent.map(([id,p])=>{
-      const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=R.price>0&&(RM?(p.sb||0)+(p.tu||0):(p.c||0))>pd+gv?" ⚠️":"";
+      const pd=paidBy(p.n), gv=R.adjSum[p.cid]||0, warn=(RM?(p.sb||0)+(p.tu||0):(p.c||0))>pd+gv?" ⚠️":"";
       const cp="";
       const btns=`<button class="btn alt" data-a="info" data-id="${id}">📋 Dados</button> `+(p.cid?`<button class="btn alt" data-a="add" data-id="${id}">➕ Cartela</button> <button class="btn alt" data-a="del" data-id="${id}">➖ Cartela</button> `:"");
-      return `<div class="ord"><span><b>${p.n}</b> · ${RM?`💳 saldo ${p.sb||0} · 🎟️ jogando ${p.cu||0}`:`${p.c||0} cartela(s)`}${p.pf?` · 🔥 ${p.pf} pifada(s)`:""}${pd?` · pagas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}${cp}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
+      return `<div class="ord"><span><b>${p.n}</b> · ${RM?`💳 saldo ${p.sb||0} · 🎟️ jogando ${p.cu||0}`:`${p.c||0} cartela(s)`}${p.pf?` · 🔥 ${p.pf} pifada(s)`:""}${pd?` · autorizadas ${pd}`:""}${gv?` · dadas ${gv>0?"+":""}${gv}`:""}${warn}${cp}</span><span>${btns}<button class="btn alt" data-a="ban" data-id="${id}">Excluir</button></span></div>`;
     }).join(""):'<span class="empty">Ninguém na sala ainda.</span>';
-  $("presTotal").textContent=ent.length?(RM?`Cartelas em jogo nesta rodada: ${tot} · saldo somado dos jogadores: ${totSb}`:`Total de cartelas na sala: ${tot}`)+(R.price>0?" · ⚠️ = mais cartelas do que pagou ou ganhou":""):"";
+  $("presTotal").textContent=ent.length?(RM?`Cartelas em jogo nesta rodada: ${tot} · saldo somado dos jogadores: ${totSb}`:`Total de cartelas na sala: ${tot}`)+" · ⚠️ = mais cartelas do que foram autorizadas ou dadas":"";
   const pf=ent.filter(([,p])=>p.pf>0);
   $("presPif").innerHTML=!ent.length?"":pf.length?`🔥 Pifados agora (falta 1 número): ${pf.length} jogador(es) · ${pf.reduce((a,[,p])=>a+p.pf,0)} cartela(s)<br><small>${pf.map(([,p])=>p.n+" ("+p.pf+")").join(" · ")}</small>`:'<span class="empty" style="font-weight:400">🔥 Ninguém pifado agora.</span>';
   $("presLog").innerHTML=R.plog.length?R.plog.slice(-40).reverse().map(e=>`<div>${hhmm(e.t)} · <b>${e.n}</b> ${e.msg?e.msg:e.ban?"foi excluído 🚫":e.on?"entrou ✅":"saiu 🚪"}</div>`).join(""):"Nenhuma entrada ou saída ainda.";
@@ -971,7 +962,7 @@ function showPlayerData(id){
   showModal("📋 Dados do jogador",`<div style="text-align:left;line-height:1.75">
     <b>Nome:</b> ${p.n}<br>
     <b>Situação:</b> ${p.on?"na sala agora":"fora da sala"}${j?" · entrou às "+hhmm(j.t):""}<br>
-    ${R.cm==="r"?`<b>Saldo de cartelas:</b> ${p.sb||0}<br><b>Jogando nesta rodada:</b> ${p.cu||0} · já usou ${p.tu||0} no total<br>`:`<b>Cartelas:</b> ${p.c||0}<br>`}<b>Compradas e pagas:</b> ${pd||0}${gv?" · dadas pelo apresentador "+(gv>0?"+":"")+gv:""}<br>
+    ${R.cm==="r"?`<b>Saldo de cartelas:</b> ${p.sb||0}<br><b>Jogando nesta rodada:</b> ${p.cu||0} · já usou ${p.tu||0} no total<br>`:`<b>Cartelas:</b> ${p.c||0}<br>`}<b>Autorizadas:</b> ${pd||0}${gv?" · dadas pelo apresentador "+(gv>0?"+":"")+gv:""}<br>
     <b>Pifadas agora:</b> ${p.pf||0}</div>
 `);
 }
@@ -1034,7 +1025,7 @@ $("rNew").onclick=()=>{ if(R.on) return; R.code=newCode(); R.pres={}; R.plog=[];
 // a cada 60 s o apresentador publica tudo de novo, assinado: se alguém sobrescrever algo no servidor, se corrige sozinho
 setInterval(()=>{ if(R.on&&R.mq&&R.mq.ready){ R.last=""; doPub(); if(typeof rfPublishAll==="function") rfPublishAll(); } },60000);
 // início: recupera a última rodada salva
-load(); loadRoom(); applyMode(); renderAll(); roomUI(); cmUI(); renderPres(); $("rLink").value=R.link; $("rPrice").value=R.price||""; $("rPix").value=R.pk; $("rPixName").value=R.pn; $("rPixCity").value=R.pc; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); ensureKey().then(()=>{ listen(); pub(); });}
+load(); loadRoom(); applyMode(); renderAll(); roomUI(); cmUI(); renderPres(); $("rLink").value=R.link; R.price=0; R.pk=""; R.pn=""; R.pc=""; renderOrders(); if(R.on){roomUI("🟡 Religando a sala…"); ensureKey().then(()=>{ listen(); pub(); });}
 const a0=parseInt($("auto").value)||0; if(a0&&drawn.length<75) setAuto(a0);
 </script>
 <script>
@@ -1078,6 +1069,7 @@ const RFK="bingo_sorte_v1";
 const RF={list:[],seen:new Set(),rsp:{},notes:[],anim:{},pg:{},op:{}};
 try{ const d=JSON.parse(localStorage.getItem(RFK)||"null"); if(d){ RF.list=d.list||[]; RF.seen=new Set(d.seen||[]); RF.rsp=d.rsp||{}; RF.notes=d.notes||[]; } }catch(e){}
 RF.list.forEach(r=>{ (r.orders||[]).forEach(o=>{ o.cpf=""; }); if(r.result) r.result.cpf=""; }); // CPF não é mais guardado
+RF.list.forEach(r=>{ r.tiers=[{q:1,v:0}]; }); // sem valores em dinheiro
 function rfSave(){ try{ localStorage.setItem(RFK,JSON.stringify({list:RF.list,seen:[...RF.seen].slice(-500),rsp:RF.rsp,notes:RF.notes.slice(-30)})); }catch(e){} }
 const rfLive=()=>R.on&&R.mq&&R.mq.ready;
 const rfTopic=k=>"bingo/"+R.code.toLowerCase()+"/"+k;
@@ -1116,7 +1108,7 @@ function rfOnRq(m){
     if(o){ o.st="cancel"; rfNote(`${name} cancelou a reserva de ${o.nums.length} número(s) em "${esc(r.title)}".`); rfChanged(r,[cid]); } else rfSave();
     return;
   }
-  if(!r||!r.open||r.result) return fail("As vendas deste sorteio estão encerradas.");
+  if(!r||!r.open||r.result) return fail("Os pedidos deste sorteio estão encerrados.");
   let nums=[...new Set((m.nums||[]).map(Number).filter(x=>Number.isInteger(x)&&x>=1&&x<=r.n))];
   const q=Math.min(2000,Math.max(1,parseInt(m.q)||nums.length)), occ=rfOcc(r), rep=[];
   if(m.mode==="pick"){
@@ -1130,11 +1122,11 @@ function rfOnRq(m){
     const pick=[]; for(let i=0;i<need;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; pick.push(avail[i]); }
     nums=good.concat(pick); bad.forEach((b,i)=>{ if(pick[i]!=null) rep.push([b,pick[i]]); });
   }
-  const pr=priceFor(r.tiers,nums.length); if(!pr) return fail("Não foi possível calcular o valor.");
+  const pr=priceFor(r.tiers,nums.length); if(!pr) return fail("Quantidade inválida.");
   const o={oid:rnd("abcdefghijklmnopqrstuvwxyz0123456789",8),cid,name,cpf:cpfOfCid(cid),nums:nums.sort((a,b)=>a-b),c:pr.cents,st:"pend",phys:false,ts:Date.now()};
   r.orders.push(o);
   rfRspSet(cid,rid,{ok:true,oid:o.oid,n:o.nums,c:o.c,rep});
-  rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" (${brl(o.c)}) — aguardando pagamento.`);
+  rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" — aguardando sua autorização.`);
   rfChanged(r,[cid]);
 }
 function rfPay(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend"||r.result) return; o.st="paid"; o.pts=Date.now(); sndCash(); rfChanged(r,[o.cid]); }
@@ -1143,32 +1135,32 @@ function rfPay(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pen
 const RES_MS=30*60*1000;
 function cdTxt(ts){ const l=ts+RES_MS-Date.now(); if(l<=0) return null; const m=Math.floor(l/60000), s=Math.floor(l%60000/1000); return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"); }
 setInterval(()=>{ document.querySelectorAll(".cd[data-ts]").forEach(el=>{ const t=cdTxt(+el.dataset.ts);
-  el.textContent=el.dataset.h?(t?"⏰ vence em "+t:"⌛ vencendo…"):(t?"⏰ Pague em até "+t+" — depois disso a reserva é cancelada e os números ficam livres de novo.":"⌛ Prazo encerrado. Se você já pagou, avise o apresentador."); }); },1000);
+  el.textContent=el.dataset.h?(t?"⏰ vence em "+t:"⌛ vencendo…"):(t?"⏰ Aguardando autorização: vence em "+t+".":"⌛ Prazo encerrado."); }); },1000);
 
 // reservas online sem pagamento há mais de 30 min são canceladas sozinhas (vendas manuais não vencem)
 function rfExpire(){ const now=Date.now(); RF.list.forEach(r=>{ if(r.result) return; const ex=r.orders.filter(o=>o.st==="pend"&&!o.phys&&o.ts&&now-o.ts>RES_MS); if(!ex.length) return;
   ex.forEach(o=>{ o.st="cancel"; o.exp=Date.now(); });
-  rfNote(`⌛ ${ex.length} reserva(s) em "${esc(r.title)}" venceram (30 min sem pagamento) e os números voltaram a ficar livres: ${ex.map(o=>o.name).join(", ")}.`);
+  rfNote(`⌛ ${ex.length} reserva(s) em "${esc(r.title)}" venceram (30 min sem autorização) e os números voltaram a ficar livres: ${ex.map(o=>o.name).join(", ")}.`);
   rfChanged(r,ex.map(o=>o.cid)); }); }
 // se a pessoa pagou depois do prazo: confirma mesmo assim, se os números ainda estiverem livres
 function rfRevive(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="cancel"||!o.exp||r.result) return;
   const occ=rfOcc(r), bad=o.nums.filter(n=>occ.has(n));
-  if(bad.length){ showModal("Números já pegos",`Estes números já foram reservados por outra pessoa depois do prazo: <b>${bad.slice(0,30).join(", ")}</b>.<br>Faça uma venda manual com outros números para esta pessoa.`); return; }
+  if(bad.length){ showModal("Números já pegos",`Estes números já foram reservados por outra pessoa depois do prazo: <b>${bad.slice(0,30).join(", ")}</b>.<br>Faça um registro manual com outros números para esta pessoa.`); return; }
   o.st="paid"; o.pts=Date.now(); delete o.exp; sndCash(); rfChanged(r,[o.cid]); }
 setInterval(rfExpire,15000);
 function rfCancelOrder(r,oid){ const o=r.orders.find(x=>x.oid===oid); if(!o||o.st!=="pend") return; o.st="cancel"; rfChanged(r,[o.cid]); }
 // ---- venda física: o apresentador informa os dados da pessoa e os números
 function rfPhysForm(r,v,err){
   v=v||{};
-  showModal("🏪 Venda física",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">${err}</p>`:""}
-    <label>Nome do comprador</label><input id="pfN" value="${esc(v.n||"")}" maxlength="30">
+  showModal("📝 Registro manual",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">${err}</p>`:""}
+    <label>Nome do participante</label><input id="pfN" value="${esc(v.n||"")}" maxlength="30">
     <label style="margin-top:8px">Números (ex.: 34,12,100 ou 10-20)</label><input id="pfT" value="${esc(v.t||"")}">
     <label style="margin-top:8px">ou quantidade de números aleatórios</label><input id="pfQ" type="number" min="0" max="2000" value="${esc(v.q||"")}"></div>`,
-    ()=>{ const vals={n:$("pfN").value,t:$("pfT").value,q:$("pfQ").value}; const e=rfPhys(r,vals); if(e) rfPhysForm(r,vals,e); },"Registrar venda");
+    ()=>{ const vals={n:$("pfN").value,t:$("pfT").value,q:$("pfQ").value}; const e=rfPhys(r,vals); if(e) rfPhysForm(r,vals,e); },"Registrar");
 }
 function rfPhys(r,v){
-  if(r.result||!r.open) return "As vendas deste sorteio estão encerradas.";
-  const name=esc(String(v.n||"").trim().slice(0,30)); if(!name) return "Informe o nome do comprador.";
+  if(r.result||!r.open) return "Os pedidos deste sorteio estão encerrados.";
+  const name=esc(String(v.n||"").trim().slice(0,30)); if(!name) return "Informe o nome do participante.";
   const cpf="";
   const occ=rfOcc(r); let nums=[];
   if(String(v.t||"").trim()){
@@ -1182,17 +1174,17 @@ function rfPhys(r,v){
     for(let i=0;i<q;i++){ const k=i+riN(avail.length-i); [avail[i],avail[k]]=[avail[k],avail[i]]; nums.push(avail[i]); }
   }
   if(!nums.length) return "Informe ao menos um número.";
-  const pr=priceFor(r.tiers,nums.length); if(!pr) return "Não foi possível calcular o valor.";
+  const pr=priceFor(r.tiers,nums.length); if(!pr) return "Quantidade inválida.";
   r.orders.push({oid:rnd("abcdefghijklmnopqrstuvwxyz0123456789",8),cid:"",name,cpf,nums:nums.sort((a,b)=>a-b),c:pr.cents,st:"paid",phys:true,ts:Date.now()});
   sndCash(); rfChanged(r,[]);
-  showModal("✅ Venda física registrada",`<b>${name}</b> · ${nums.length} número(s) · ${brl(pr.cents)}<br><small>${partsTxt(r.tiers,pr)}</small><br><small>Números: ${nums.slice(0,60).join(", ")}${nums.length>60?"…":""}</small>`);
+  showModal("✅ Registro manual feito",`<b>${name}</b> · ${nums.length} número(s)<br><small>Números: ${nums.slice(0,60).join(", ")}${nums.length>60?"…":""}</small>`);
   return "";
 }
 // ---- sorteio: depois de feito, não pode ser refeito nem alterado
 function rfDraw(id){
   const r=RF.list.find(x=>x.id===id); if(!r||r.result) return;
   const {sold}=rfSets(r); let num;
-  if(r.scope==="sold"){ const pool=[...sold]; if(!pool.length){ showModal("Sem números vendidos","Não há números pagos para sortear."); return; } num=pool[riN(pool.length)]; }
+  if(r.scope==="sold"){ const pool=[...sold]; if(!pool.length){ showModal("Sem números confirmados","Não há números confirmados para sortear."); return; } num=pool[riN(pool.length)]; }
   else num=1+riN(r.n);
   r.orders.forEach(o=>{ if(o.st==="pend") o.st="cancel"; }); // pedidos sem pagamento ficam de fora
   const w=r.orders.find(o=>o.st==="paid"&&o.nums.includes(num));
@@ -1212,23 +1204,23 @@ function rfGrid(r){
   const pg=RF.pg[r.id]||1, pages=Math.ceil(r.n/RFPAGE), occ=rfOcc(r);
   const opt=Array.from({length:pages},(_,i)=>`<option value="${i+1}" ${i+1===pg?"selected":""}>${i*RFPAGE+1}–${Math.min(r.n,(i+1)*RFPAGE)}</option>`).join("");
   let cells=""; for(let i=(pg-1)*RFPAGE+1;i<=Math.min(r.n,pg*RFPAGE);i++){ const o=occ.get(i); cells+=`<button class="nb ${!o?"":o.st==="paid"?"sold":"res"}" data-n="${i}" data-rf="${r.id}">${i}</button>`; }
-  return `<div style="margin-top:8px"><select class="pgsel" data-rf="${r.id}">${opt}</select></div><div class="ngrid">${cells}</div><p class="empty">Vermelho: vendido · Laranja: aguardando pagamento · toque num número para ver o comprador</p>`;
+  return `<div style="margin-top:8px"><select class="pgsel" data-rf="${r.id}">${opt}</select></div><div class="ngrid">${cells}</div><p class="empty">Vermelho: confirmado · Laranja: aguardando autorização · toque num número para ver o comprador</p>`;
 }
 function rfCard(r){
   const {sold,res}=rfSets(r), avail=r.n-sold.size-res.size, paid=r.orders.filter(o=>o.st==="paid"), pend=r.orders.filter(o=>o.st==="pend");
   const total=paid.reduce((a,o)=>a+o.c,0), spin=RF.anim[r.id]&&RF.anim[r.id]>Date.now(), d=r.result;
-  const chip=d?'<span class="chip ok">Sorteado</span>':r.open?'<span class="chip ok">Vendas abertas</span>':'<span class="chip off">Vendas fechadas</span>';
-  const tiers=r.tiers.slice().sort((a,b)=>a.q-b.q).map(t=>`${t.q} número${t.q>1?"s":""}: <b>${brl(t.v)}</b>`).join(" · ");
+  const chip=d?'<span class="chip ok">Sorteado</span>':r.open?'<span class="chip ok">Pedidos abertos</span>':'<span class="chip off">Pedidos fechados</span>';
+  const tiers="";
   const buyers=rfBuyers(r);
-  const resTxt=d&&!spin?`<div class="banner good" style="margin-top:10px">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum comprador com este número.":`Ganhador: <b>${d.name}</b>${d.phys?" (venda física)":""}`}</div>`:"";
-  const btns=d?"":`<button class="btn" data-a="draw" data-rf="${r.id}">🎲 Sortear</button> <button class="btn alt" data-a="phys" data-rf="${r.id}">🏪 Venda física</button> <button class="btn alt" data-a="tog" data-rf="${r.id}">${r.open?"🔒 Fechar vendas":"🔓 Abrir vendas"}</button>`+(r.orders.length?"":` <button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir</button>`);
+  const resTxt=d&&!spin?`<div class="banner good" style="margin-top:10px">🎯 Número sorteado: <b>${d.num}</b> · ${d.none?"Nenhum participante com este número.":`Ganhador: <b>${d.name}</b>${d.phys?" (registro manual)":""}`}</div>`:"";
+  const btns=d?"":`<button class="btn" data-a="draw" data-rf="${r.id}">🎲 Sortear</button> <button class="btn alt" data-a="phys" data-rf="${r.id}">📝 Registro manual</button> <button class="btn alt" data-a="tog" data-rf="${r.id}">${r.open?"🔒 Fechar pedidos":"🔓 Abrir pedidos"}</button>`+(r.orders.length?"":` <button class="btn alt" data-a="del" data-rf="${r.id}">🗑️ Excluir</button>`);
   return `<div class="card"><div class="rfHead"><div class="rfg ${spin?"spin":""}">${d&&!spin?d.num:"?"}</div>
-    <div><h2 style="margin:0">${esc(r.title)}</h2><div class="empty">${esc(r.desc||"")}</div><div style="margin-top:6px">${chip} <span class="chip">${r.n} números</span> <span class="chip">${r.scope==="sold"?"vale só para vendidos":"vale para todos"}</span></div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>
-    <div style="margin-top:10px;font-weight:700">Vendidos: ${sold.size} · Aguardando: ${res.size} · Livres: ${avail} · Arrecadado: ${brl(total)}</div>${resTxt}
+    <div><h2 style="margin:0">${esc(r.title)}</h2><div class="empty">${esc(r.desc||"")}</div><div style="margin-top:6px">${chip} <span class="chip">${r.n} números</span> <span class="chip">${r.scope==="sold"?"vale só para confirmados":"vale para todos"}</span></div><div class="empty" style="margin-top:6px">${tiers}</div></div></div>
+    <div style="margin-top:10px;font-weight:700">Confirmados: ${sold.size} · Aguardando: ${res.size} · Livres: ${avail}</div>${resTxt}
     <div class="confbtns">${btns}</div>
-    ${pend.length?`<h3 style="margin:14px 0 4px;font-family:'Baloo 2'">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b> quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small>${o.phys?"":`<br><small class="cd" data-h="1" data-ts="${o.ts}" style="color:var(--gold);font-weight:700">⏰ vence em ${cdTxt(o.ts)||"…"}</small>`}</span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
-    ${(()=>{ const ex=r.orders.filter(o=>o.st==="cancel"&&o.exp&&Date.now()-o.exp<864e5).slice(-10); return ex.length&&!r.result?`<div style="margin-top:10px"><h3 style="margin:14px 0 4px">⌛ Reservas vencidas nas últimas 24 h (${ex.length})</h3><p class="empty" style="margin:0 0 4px">Cancelada sozinha após 30 min sem pagamento. Se a pessoa pagou depois, confirme aqui.</p>`+ex.map(o=>`<div class="ord"><span>⌛ <b>${o.name}</b> · ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><button class="btn alt" data-a="rev" data-rf="${r.id}" data-oid="${o.oid}">✅ Pagou depois do prazo</button></div>`).join("")+"</div>":""; })()}
-    <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map(b=>`<div class="ord"><span><b>${b.name}</b> · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 venda física":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.sort((x,y)=>x-y).join(", ")}</div></span></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
+    ${pend.length?`<h3 style="margin:14px 0 4px;font-family:'Baloo 2'">⏳ Aguardando autorização (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b> quer ${o.nums.length} número(s)<br><small class="empty">${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small>${o.phys?"":`<br><small class="cd" data-h="1" data-ts="${o.ts}" style="color:var(--gold);font-weight:700">⏰ vence em ${cdTxt(o.ts)||"…"}</small>`}</span><span><button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Autorizar</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Recusar</button></span></div>`).join(""):""}
+    ${(()=>{ const ex=r.orders.filter(o=>o.st==="cancel"&&o.exp&&Date.now()-o.exp<864e5).slice(-10); return ex.length&&!r.result?`<div style="margin-top:10px"><h3 style="margin:14px 0 4px">⌛ Reservas vencidas nas últimas 24 h (${ex.length})</h3><p class="empty" style="margin:0 0 4px">Cancelada sozinha após 30 min sem autorização. Se quiser, autorize mesmo assim.</p>`+ex.map(o=>`<div class="ord"><span>⌛ <b>${o.name}</b> · ${o.nums.length} número(s)<br><small class="empty">números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><button class="btn alt" data-a="rev" data-rf="${r.id}" data-oid="${o.oid}">✅ Autorizar mesmo assim</button></div>`).join("")+"</div>":""; })()}
+    <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Participantes (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map(b=>`<div class="ord"><span><b>${b.name}</b> · ${b.nums.length} número(s)${b.phys?" · 📝 manual":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.sort((x,y)=>x-y).join(", ")}</div></span></div>`).join(""):'<p class="empty">Ninguém participou ainda.</p>'):""}</details>
     <details class="rfd" data-rf="${r.id}" data-k="g" style="margin-top:8px" ${RF.op[r.id]?"open":""}><summary class="empty">🔢 Cartela de números</summary>${RF.op[r.id]?rfGrid(r):""}</details></div>`;
 }
 function rfRender(){
@@ -1244,7 +1236,7 @@ function rfRender(){
 $("rfList").addEventListener("click",e=>{
   const nb=e.target.closest(".nb");
   if(nb){ const r=RF.list.find(x=>x.id===nb.dataset.rf), n=+nb.dataset.n, o=r&&rfOcc(r).get(n);
-    showModal("Número "+n,o?`<div style="text-align:left;line-height:1.7"><b>Comprador:</b> ${o.name}<br><b>Situação:</b> ${o.st==="paid"?"✅ pago"+(o.phys?" (venda física)":""):"⏳ aguardando pagamento"}<br><b>Valor do pedido:</b> ${brl(o.c)} (${o.nums.length} número(s))</div>`:"Este número está <b>livre</b>."); return; }
+    showModal("Número "+n,o?`<div style="text-align:left;line-height:1.7"><b>Participante:</b> ${o.name}<br><b>Situação:</b> ${o.st==="paid"?"✅ confirmado"+(o.phys?" (registro manual)":""):"⏳ aguardando autorização"}<br><b>Números no pedido:</b> ${o.nums.length}</div>`:"Este número está <b>livre</b>."); return; }
   const b=e.target.closest("button[data-a]"); if(!b) return;
   const r=RF.list.find(x=>x.id===b.dataset.rf); if(!r) return; const a=b.dataset.a;
   if(a==="pay") rfPay(r,b.dataset.oid);
@@ -1255,7 +1247,7 @@ $("rfList").addEventListener("click",e=>{
   else if(a==="del"){ showModal("Excluir sorteio?",`<b>${esc(r.title)}</b> será apagado.`,()=>{ RF.list=RF.list.filter(x=>x.id!==r.id); if(rfLive()) hPub(rfTopic("rf/"+r.id),{id:r.id,del:1,ts:Date.now()}); rfSave(); rfRender(); },"Sim, excluir"); }
   else if(a==="draw"){
     const pend=r.orders.filter(o=>o.st==="pend").length;
-    showModal("🎲 Sortear agora?",`<b>${esc(r.title)}</b><br><br>⚠️ Depois de sorteado, o resultado <b>não poderá ser refeito nem alterado</b>.<br>${pend?`<br>${pend} pedido(s) aguardando pagamento ficam de fora e serão cancelados.<br>`:""}<br>${r.scope==="sold"?"Vale só para números já pagos.":"Vale para todos os números; pode não haver ganhador."}`,()=>rfDraw(r.id),"Sim, sortear");
+    showModal("🎲 Sortear agora?",`<b>${esc(r.title)}</b><br><br>⚠️ Depois de sorteado, o resultado <b>não poderá ser refeito nem alterado</b>.<br>${pend?`<br>${pend} pedido(s) aguardando autorização ficam de fora e serão cancelados.<br>`:""}<br>${r.scope==="sold"?"Vale só para números confirmados.":"Vale para todos os números; pode não haver ganhador."}`,()=>rfDraw(r.id),"Sim, sortear");
   }
 });
 $("rfList").addEventListener("change",e=>{ if(e.target.classList.contains("pgsel")){ RF.pg[e.target.dataset.rf]=+e.target.value; e.target.blur(); rfRender(); } });
@@ -1267,18 +1259,15 @@ function nfRow(q,v){ const d=document.createElement("div"); d.className="row"; d
   d.querySelector(".nfx").onclick=()=>d.remove(); $("nfTiers").appendChild(d); }
 $("rfNewBtn").onclick=()=>{ $("rfNew").classList.remove("hide"); $("nfErr").textContent=""; $("rfNew").scrollIntoView({behavior:"smooth"}); };
 $("nfNo").onclick=()=>$("rfNew").classList.add("hide");
-$("nfAdd").onclick=()=>nfRow();
 $("nfOk").onclick=()=>{
   const err=m=>{ $("nfErr").textContent="⚠️ "+m; sndBuzz(); };
-  const title=$("nfT").value.trim(), n=parseInt($("nfN").value), v1=toCents($("nfV1").value);
+  const title=$("nfT").value.trim(), n=parseInt($("nfN").value);
   if(!title) return err("Dê um nome ao sorteio.");
   if(!(n>=300&&n<=10000)) return err("A quantidade de números deve ficar entre 300 e 10.000.");
-  if(v1<=0) return err("Informe o valor de 1 número.");
-  const tiers=[{q:1,v:v1}], seen=new Set([1]);
-  for(const row of $("nfTiers").children){ const q=parseInt(row.querySelector(".nfq").value), v=toCents(row.querySelector(".nfv").value); if(!q&&!v) continue; if(!(q>=2)||v<=0) return err("Confira os outros valores: quantidade (2 ou mais) e valor."); if(seen.has(q)) return err("Há dois valores para a mesma quantidade ("+q+")."); seen.add(q); tiers.push({q,v}); }
+  const tiers=[{q:1,v:0}];
   const r={id:rnd("abcdefghijklmnopqrstuvwxyz0123456789",6),title,desc:$("nfD").value.trim(),n,tiers,scope:$("nfS").value,open:true,orders:[],result:null,created:Date.now()};
   RF.list.push(r); rfChanged(r,[]); $("rfNew").classList.add("hide");
-  $("nfT").value=""; $("nfD").value=""; $("nfV1").value=""; $("nfTiers").innerHTML=""; sndOk();
+  $("nfT").value=""; $("nfD").value=""; sndOk();
 };
 function setView(v){ document.body.classList.toggle("v-sorte",v==="s"); $("tabB").classList.toggle("on",v!=="s"); $("tabS").classList.toggle("on",v==="s"); try{ localStorage.setItem("bingo_view",v); }catch(e){} rfRender(); }
 $("tabB").onclick=()=>setView("b"); $("tabS").onclick=()=>setView("s");
