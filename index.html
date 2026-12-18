@@ -106,7 +106,7 @@ body.v-sorte .vb{display:none!important}
   </div>
   <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b>.</span></label>
   <details style="margin-top:10px"><summary class="empty">Servidor (só mude se o apresentador pedir)</summary>
-    <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+    <div style="margin-top:8px"><input id="sServer" value="wss://barezone.tech/mqtt"></div></details>
   <div class="banner" id="conn">Digite seu nome e o código da sala informado pelo apresentador.</div>
 </section>
 
@@ -218,7 +218,8 @@ const pubJwk=k=>({kty:"EC",crv:"P-256",x:k.x,y:k.y});
 // impressão digital da sala: junta a chave do CPF e a chave de assinatura (vai no link)
 async function roomFp(pk,spk){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([pk.n,spk.x,spk.y])))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
 // ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
-const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const DEFAULT_SRV="wss://barezone.tech/mqtt";
+const fixSrv=s=>(!s||/hivemq\.com|ntfy\.sh/i.test(s))?DEFAULT_SRV:String(s).replace(/\/+$/,"");
 const isMq=u=>/^wss?:\/\//i.test(u);
 function MqClient(url,onMsg,onState,will){
   const enc=new TextEncoder(),dec=new TextDecoder();
@@ -269,7 +270,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   syncPres(); } // avisa o apresentador quando muda o número de cartelas ou de cartelas pifadas
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d) S={...S,...d}}catch(e){}
   S.cpf=""; S.x=""; S.xf=""; ensureCodes(); (S.prevCards||[]).forEach(c=>{ if(!c.code) c.code=newCode(); });
-  if(S.server==="https://ntfy.sh") S.server=DEFAULT_SRV;
+  S.server=fixSrv(S.server);
   if(!S.cid) S.cid=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,"0")).join("");}
 const url=()=>`${S.server}/bingo-${S.room.toLowerCase()}`;
 function showModal(t,m){$("mT").textContent=t;$("mM").innerHTML=m;$("modal").classList.add("on")}
@@ -349,7 +350,7 @@ function join(){
   if(S.room&&S.room!==room){S.cards=[];S.sid="";S.ts=0;S.drawn=[];S.x="";S.xf="";S.hostKey=null;S.hfp="";}
   if(S.linkRoom!==room) S.linkK=""; // a chave do link só vale para a sala do link
   if(S.banned&&S.banned!==room) S.banned=""; else if(S.banned===room) S.banned="";
-  S.name=name; S.room=room; S.cpf=""; S.adult=true; S.server=($("sServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,""); S.joined=true;
+  S.name=name; S.room=room; S.cpf=""; S.adult=true; S.server=fixSrv($("sServer").value.trim()); S.joined=true;
   save(); connect(); renderAll();
 }
 $("joinBtn").onclick=join;
@@ -692,7 +693,7 @@ function renderAll(anim){
 load();
 $("qty").value=S.cards.length||1; S.cpf=""; S.x=""; S.xf=""; $("sName").value=S.name; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server; $("fill").value=S.auto?"1":"0";
 const q=new URLSearchParams(location.search), qs=(q.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-if(qs){ S.linkK=q.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=q.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
+if(qs){ S.linkK=q.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=fixSrv(q.get("servidor")); $("sServer").value=S.server;
   if(S.joined&&S.room!==qs){ S.joined=false; } // veio de um link de outra sala
   setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e toque em Entrar."); }
 if(S.joined&&!S.adult){ S.joined=false; save(); setConn("🔒 Confirme que tem 18 anos para entrar."); }

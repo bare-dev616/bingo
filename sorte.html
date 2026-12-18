@@ -87,7 +87,7 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
   <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b> e autorizo informar meu telefone ao apresentador desta sala. Ele é criptografado: só o apresentador consegue ver.</span></label>
   <button class="btn big" id="joinBtn" style="margin-top:12px">Entrar na sala</button>
   <details style="margin-top:10px"><summary class="empty">Servidor (só mude se o apresentador pedir)</summary>
-    <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+    <div style="margin-top:8px"><input id="sServer" value="wss://barezone.tech/mqtt"></div></details>
   <div class="banner" id="conn">Digite seu nome, telefone e o código da sala informado pelo apresentador.</div>
 </section>
 <div id="rfcList"></div>
@@ -110,7 +110,7 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
     <button class="btn alt" id="hCopy">Copiar link</button>
   </div>
   <div class="confbtns" style="margin-top:10px"><button class="btn alt" id="hBk">💾 Salvar backup</button><button class="btn alt" id="hRs">📂 Restaurar backup</button><input type="file" id="hRsF" accept=".json,application/json" class="hide"></div>
-  <details style="margin-top:8px"><summary class="empty">Servidor</summary><div style="margin-top:8px"><input id="hServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+  <details style="margin-top:8px"><summary class="empty">Servidor</summary><div style="margin-top:8px"><input id="hServer" value="wss://barezone.tech/mqtt"></div></details>
   <details style="margin-top:10px" id="hAvDet"><summary><b>🔔 Avisos de reserva</b> <span class="empty" id="hAvSum"></span></summary>
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="hNt" style="width:auto"> Notificação neste celular (com o sistema aberto, mesmo com a tela bloqueada)</label>
     <small class="empty" id="hNtSt"></small>
@@ -203,7 +203,8 @@ document.addEventListener("pointerdown",()=>ac(),{once:true}); sndUI();
 
 
 // ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
-const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const DEFAULT_SRV="wss://barezone.tech/mqtt";
+const fixSrv=s=>(!s||/hivemq\.com|ntfy\.sh/i.test(s))?DEFAULT_SRV:String(s).replace(/\/+$/,"");
 const isMq=u=>/^wss?:\/\//i.test(u);
 function MqClient(url,onMsg,onState,will){
   const enc=new TextEncoder(),dec=new TextDecoder();
@@ -438,7 +439,7 @@ const HK="sorte_host_v1", RFK="sorte_rf_v1";
 const H={nt:false,tg:{on:false,t:"",c:"",n:""},wa:{on:false,p:"",k:""},on:false,server:DEFAULT_SRV,code:"",kp:null,sk:null,fp:"",pix:{k:"",n:"",c:""},link:"",players:{},rej:[],mq:null,started:false,stT:null,last:""};
 const RF={list:[],seen:new Set(),rsp:{},notes:[],anim:{},pg:{},op:{}};
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
-try{ const d=JSON.parse(localStorage.getItem(HK)||"null"); if(d) Object.assign(H,d,{mq:null,started:false,stT:null,last:""}); }catch(e){}
+try{ const d=JSON.parse(localStorage.getItem(HK)||"null"); if(d) Object.assign(H,d,{mq:null,started:false,stT:null,last:""}); }catch(e){} H.server=fixSrv(H.server);
 try{ const d=JSON.parse(localStorage.getItem(RFK)||"null"); if(d){ RF.list=d.list||[]; RF.seen=new Set(d.seen||[]); RF.rsp=d.rsp||{}; RF.notes=d.notes||[]; } }catch(e){}
 if(!H.code) H.code=newCode(); H.pix={k:"",n:"",c:""};
 RF.list.forEach(r=>{ r.tiers=[{q:1,v:0}]; }); // sem valores em dinheiro
@@ -828,7 +829,7 @@ $("hWa").onclick=async()=>{ const l=await needLink(); if(l) window.open("https:/
 $("hCopy").onclick=async()=>{ const l=await needLink(); if(!l) return; try{ navigator.clipboard.writeText(l); }catch(e){} hSt("Link copiado: "+l); };
 $("hOn").onclick=async()=>{
   if(H.on){ H.on=false; if(H.mq){ H.mq.close(); H.mq=null; } hSave(); hUI(); hSt("Sala desligada."); return; }
-  H.server=($("hServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
+  H.server=fixSrv($("hServer").value.trim());
   if(!isMq(H.server)){ showModal("Servidor inválido","Use um servidor que comece com wss://"); return; }
   hSt("🟡 Ligando a sala…"); await ensureKey(); H.on=true; hSave(); hUI(); hConnect();
 };
@@ -927,7 +928,7 @@ function hStart(){
 // ===================== JOGADOR =====================
 const PK="sorte_player_v1";
 let S={psk:null,spk:null,hfp:"",trust:{},name:"",cpf:"",tel:"",adult:false,room:"",server:DEFAULT_SRV,cid:"",joined:false,linkK:"",hostKey:null,x:"",xf:"",pix:null,rejShown:""};
-try{ const d=JSON.parse(localStorage.getItem(PK)||"null"); if(d) S={...S,...d}; }catch(e){}
+try{ const d=JSON.parse(localStorage.getItem(PK)||"null"); if(d) S={...S,...d}; }catch(e){} S.server=fixSrv(S.server);
 if(!S.cid) S.cid=rnd(10);
 let mq=null, pStarted=false;
 function pSave(){ try{ localStorage.setItem(PK,JSON.stringify(S)); }catch(e){} }
@@ -998,7 +999,7 @@ function join(){
   if(S.room!==room){ S.hostKey=null; S.x=""; S.xf=""; S.hfp=""; }
   if(S.linkRoom!==room) S.linkK=""; // a chave do link só vale para a sala do link
   if(S.tel!==telDigits($("sTel").value)||S.cpf!==cpf){ S.x=""; S.xf=""; }
-  S.name=name; S.room=room; S.cpf=cpf; S.tel=telDigits($("sTel").value); S.adult=true; S.server=($("sServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,""); S.joined=true;
+  S.name=name; S.room=room; S.cpf=cpf; S.tel=telDigits($("sTel").value); S.adult=true; S.server=fixSrv($("sServer").value.trim()); S.joined=true;
   if(!isMq(S.server)){ showModal("Servidor inválido","Use um servidor que comece com wss://"); return; }
   pSave(); pConnect(); rfcRender();
 }
@@ -1149,7 +1150,7 @@ function pStart(){
   if(pStarted){ rfcRender(); return; } pStarted=true;
   if(S.cpf){ S.cpf=""; S.x=""; S.xf=""; } $("sName").value=S.name; $("sTel").value=S.tel?fmtTel(S.tel):""; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server;
   const qs=(QS.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-  if(qs){ S.linkK=QS.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=QS.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
+  if(qs){ S.linkK=QS.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=fixSrv(QS.get("servidor")); $("sServer").value=S.server;
     if(S.joined&&S.room!==qs) S.joined=false;
     if(!S.joined) setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e telefone, confirme a idade e toque em Entrar."); }
   if(S.joined&&(!S.adult||!telOk(S.tel))){ S.joined=false; setConn("🔒 Complete seu cadastro (nome e telefone) para entrar."); }

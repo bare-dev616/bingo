@@ -114,7 +114,7 @@ body.v-sorte .vb{display:none!important}
     <button class="btn alt" id="rNew">Novo código</button>
   </div>
   <details style="margin-top:8px"><summary class="empty">Servidor</summary>
-    <div style="margin-top:8px"><input id="rServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+    <div style="margin-top:8px"><input id="rServer" value="wss://barezone.tech/mqtt"></div></details>
   <div class="row" style="margin-top:10px">
     <div><label for="rCm">Modo das cartelas (vale para o bingo inteiro)</label><select id="rCm"><option value="u">Modo 2 · Cartela única que dura o bingo inteiro</option><option value="r">Modo 1 · Cartela consumida por rodada (saldo)</option></select><small class="empty" id="rCmSt"></small></div>
   </div>
@@ -694,7 +694,8 @@ const pubJwk=k=>({kty:"EC",crv:"P-256",x:k.x,y:k.y});
 // impressão digital da sala: junta a chave do CPF e a chave de assinatura (vai no link)
 async function roomFp(pk,spk){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([pk.n,spk.x,spk.y])))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
 // ---------- cliente MQTT mínimo (WebSocket) para o servidor público de mensagens
-const DEFAULT_SRV="wss://broker.hivemq.com:8884/mqtt";
+const DEFAULT_SRV="wss://barezone.tech/mqtt";
+const fixSrv=s=>(!s||/hivemq\.com|ntfy\.sh/i.test(s))?DEFAULT_SRV:String(s).replace(/\/+$/,"");
 const isMq=u=>/^wss?:\/\//i.test(u);
 function MqClient(url,onMsg,onState,will){
   const enc=new TextEncoder(),dec=new TextDecoder();
@@ -782,7 +783,7 @@ const newSid=()=>rnd("abcdefghijklmnopqrstuvwxyz0123456789",8);
 const newCode=()=>rnd("ABCDEFGHJKLMNPQRSTUVWXYZ23456789",6);
 const topicUrl=()=>`${R.server}/bingo-${R.code.toLowerCase()}`;
 function saveRoom(){try{localStorage.setItem(RKEY,JSON.stringify({on:R.on,server:R.server,code:R.code,sid:R.sid,orders:R.orders,paid:R.paid,seen:[...R.seen].slice(-300),price:R.price,pk:R.pk,pn:R.pn,pc:R.pc,link:R.link,pres:R.pres,plog:R.plog.slice(-60),ban:R.ban,adj:R.adj,adjSum:R.adjSum,kp:R.kp,sk:R.sk,fpv:R.fpv,ppk:R.ppk,fp:R.fp,rej:R.rej,cm:R.cm,cmLock:R.cmLock}))}catch(e){}}
-function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=d.server||R.server;R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};R.kp=d.kp||null;R.sk=d.sk||null;R.fpv=d.fpv||0;R.ppk=d.ppk||{};R.fp=d.fp||"";R.rej=d.rej||[];R.cm=d.cm==="r"?"r":"u";R.cmLock=!!d.cmLock;}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; Object.values(R.pres).forEach(p=>{ p.cpf=""; }); R.ban.forEach(b=>{ b.f=""; }); if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
+function loadRoom(){try{const d=JSON.parse(localStorage.getItem(RKEY)||"null"); if(d){R.on=!!d.on;R.server=fixSrv(d.server);R.code=d.code||"";R.sid=d.sid||"";R.orders=d.orders||[];R.paid=d.paid||[];R.seen=new Set(d.seen||[]);R.price=d.price||0;R.pk=d.pk||"";R.pn=d.pn||"";R.pc=d.pc||"";R.link=d.link||"";R.pres=d.pres||{};R.plog=d.plog||[];R.ban=d.ban||[];R.adj=d.adj||{};R.adjSum=d.adjSum||{};R.kp=d.kp||null;R.sk=d.sk||null;R.fpv=d.fpv||0;R.ppk=d.ppk||{};R.fp=d.fp||"";R.rej=d.rej||[];R.cm=d.cm==="r"?"r":"u";R.cmLock=!!d.cmLock;}}catch(e){} if(R.server==="https://ntfy.sh")R.server=DEFAULT_SRV; Object.values(R.pres).forEach(p=>{ p.cpf=""; }); R.ban.forEach(b=>{ b.f=""; }); if(!R.code)R.code=newCode(); if(!R.sid)R.sid=newSid();}
 function roomUI(msg){
   $("rCode").value=R.code; $("rServer").value=R.server;
   $("rOn").textContent=R.on?"Desligar sala":"Ligar sala"; $("rNew").disabled=R.on; $("rServer").disabled=R.on;
@@ -1001,7 +1002,7 @@ function processQueue(){
 }
 $("rOn").onclick=async()=>{
   if(R.on){ R.on=false; closeNet(); saveRoom(); roomUI("Sala desligada."); return; }
-  R.server=($("rServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,"");
+  R.server=fixSrv($("rServer").value.trim());
   roomUI("🟡 Ligando a sala…");
   await ensureKey();
   if(!R.sid) R.sid=newSid(); R.on=true; R.last=""; saveRoom(); listen(); pub();
