@@ -114,8 +114,28 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
     <button class="btn" id="hWa">Enviar link no WhatsApp</button>
     <button class="btn alt" id="hCopy">Copiar link</button>
   </div>
-  <details style="margin-top:8px"><summary class="empty">Servidor e backup</summary><div style="margin-top:8px"><input id="hServer" value="wss://broker.hivemq.com:8884/mqtt"></div>
-    <div class="confbtns"><button class="btn alt" id="hBk">💾 Salvar backup</button><button class="btn alt" id="hRs">📂 Restaurar backup</button><input type="file" id="hRsF" accept=".json,application/json" class="hide"></div></details>
+  <div class="confbtns" style="margin-top:10px"><button class="btn alt" id="hBk">💾 Salvar backup</button><button class="btn alt" id="hRs">📂 Restaurar backup</button><input type="file" id="hRsF" accept=".json,application/json" class="hide"></div>
+  <details style="margin-top:8px"><summary class="empty">Servidor</summary><div style="margin-top:8px"><input id="hServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
+  <details style="margin-top:10px" id="hAvDet"><summary><b>🔔 Avisos de reserva</b> <span class="empty" id="hAvSum"></span></summary>
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="hNt" style="width:auto"> Notificação neste celular (com o sistema aberto, mesmo com a tela bloqueada)</label>
+    <small class="empty" id="hNtSt"></small>
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hTgOn" style="width:auto"> Mensagem no meu Telegram (funciona com o sistema fechado)</label>
+    <div id="hTgBox" class="hide">
+      <label for="hTgT">Chave (token) do seu robô</label><input id="hTgT" autocomplete="off" placeholder="Ex.: 7123456789:AAHk...">
+      <div class="confbtns"><button class="btn" id="hTgC">🔗 Conectar</button><button class="btn alt" id="hTgS">📨 Enviar teste</button></div>
+      <p id="hTgSt" style="margin:6px 0;font-weight:700"></p>
+      <small class="empty">Como fazer (uma vez só): 1) No Telegram, procure <b>@BotFather</b> e mande <b>/newbot</b>. 2) Escolha um nome (ex.: Avisos da Sorte) e um nome de usuário terminado em <b>bot</b>. 3) Copie a chave (token) que ele mandar e cole aqui. 4) Abra o seu robô novo e toque em <b>Iniciar</b>. 5) Volte aqui e toque em <b>🔗 Conectar</b>.<br>⚠️ A chave vai junto com o sistema dos jogadores. Se chegar mensagem estranha, desmarque esta opção e mande <b>/revoke</b> no @BotFather para trocar a chave.</small>
+      <details style="margin-top:6px"><summary class="empty">Não conectou? Colocar o ID da conversa à mão</summary>
+        <small class="empty">Abra no navegador: <b>https://api.telegram.org/bot<i>SUA_CHAVE</i>/getUpdates</b> (depois de tocar em Iniciar no robô) e procure <b>"chat":{"id":</b> — o número logo depois é o ID.</small>
+        <input id="hTgI" inputmode="numeric" placeholder="Ex.: 123456789"></details>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hWaOn" style="width:auto"> Mensagem no meu WhatsApp (funciona com o sistema fechado)</label>
+    <div id="hWaBox" class="hide">
+      <div class="row"><div><label for="hWaP">Seu WhatsApp com DDI</label><input id="hWaP" inputmode="tel" autocomplete="off" placeholder="+5511999999999"></div><div><label for="hWaK">Chave (apikey) do CallMeBot</label><input id="hWaK" inputmode="numeric" placeholder="Ex.: 123456"></div></div>
+      <div class="confbtns"><button class="btn alt" id="hWaT">📨 Enviar mensagem de teste</button></div>
+      <small class="empty">Como pegar a chave (uma vez só): 1) No site <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> veja o número do robô e salve nos contatos. 2) Mande para ele no WhatsApp: <b>I allow callmebot to send me messages</b>. 3) Ele responde com a sua chave (apikey). Cole aqui e toque em "Enviar mensagem de teste".<br>⚠️ Serviço gratuito e não oficial. A chave vai junto com o sistema dos jogadores; se chegar mensagem estranha, é só desmarcar esta opção.</small>
+    </div>
+  </details>
   <p class="empty" id="hSt" style="margin:8px 0 0">Sala desligada.</p>
   <details style="margin-top:10px" id="hPlDet"><summary><b>👥 Jogadores cadastrados: <span id="hPlN">0</span></b></summary><div id="hPlList"></div></details>
 </section>
@@ -305,6 +325,18 @@ function salesBar(n,sold,res){
   return `<div style="margin-top:10px;text-align:center"><span class="pct">${f(ps)}% vendido</span>${res?` <span class="empty">· ${f(pr)}% reservado</span>`:""}</div><div class="bar" title="${sold} vendidos de ${n}"><i style="width:${ps}%"></i><i class="r" style="width:${pr}%"></i></div>`;
 }
 // ---------- comprovante dos números (imagem + texto para o WhatsApp)
+// ---------- aviso no Telegram do apresentador (robô próprio, API oficial do Telegram)
+const tgTok=t=>/^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.test(t||"");
+const tgOk=g=>!!g&&tgTok(g.t)&&/^-?\d{3,20}$/.test(String(g.c||""));
+function tgSend(g,text){ if(!tgOk(g)) return false;
+  try{ fetch("https://api.telegram.org/bot"+g.t+"/sendMessage",{method:"POST",mode:"no-cors",keepalive:true,body:new URLSearchParams({chat_id:String(g.c),text})}).catch(()=>{}); }catch(e){}
+  return true; }
+// ---------- aviso no WhatsApp do apresentador (CallMeBot, gratuito, só para o próprio número)
+const waOk=w=>!!w&&/^\+\d{10,15}$/.test(w.p||"")&&/^\d{4,12}$/.test(w.k||"");
+function waSend(w,text){ if(!waOk(w)) return false;
+  const u="https://api.callmebot.com/whatsapp.php?phone="+encodeURIComponent(w.p)+"&text="+encodeURIComponent(text)+"&apikey="+encodeURIComponent(w.k);
+  try{ fetch(u,{mode:"no-cors",keepalive:true}).catch(()=>{ try{ new Image().src=u; }catch(e){} }); }catch(e){ try{ new Image().src=u; }catch(x){} }
+  return true; }
 // ---------- sorteio pela Loteria Federal
 const CAIXA_FED="https://loterias.caixa.gov.br/Paginas/Federal.aspx";
 const FED_HR="Extrações da Federal: quarta-feira às 20h e domingo às 11h (horário de Brasília). Feriados podem mudar a data — confira no site da Caixa.";
@@ -315,7 +347,7 @@ function fedExplain(n,tip){
   const nm={3:"a <b>centena</b> (3 últimos números)",4:"o <b>milhar</b> (4 últimos números)",5:"o <b>bilhete inteiro</b> (5 números)"}[d];
   let t=`Vale ${nm} do 1º prêmio da Loteria Federal. Ex.: bilhete ${ex}. O final ${"0".repeat(d)} vale o número ${m.toLocaleString("pt-BR")}.`;
   t+=n<m?` Como os números vão de 1 a ${n.toLocaleString("pt-BR")}, um final acima de ${n.toLocaleString("pt-BR")} (ou que não foi vendido) passa para o 2º prêmio, depois 3º, 4º e 5º.`:` Se o número não foi vendido, passa para o 2º prêmio, depois 3º, 4º e 5º.`;
-  t+=` Se nenhum dos 5 servir, ganha o número vendido mais próximo acima do final do 1º prêmio.`;
+  t+=` Se nenhum dos 5 servir, o número é sorteado no globo do sistema, só entre os números vendidos (sempre 1 ganhador).`;
   if(tip&&n<m) t+=`<br>💡 Com ${m.toLocaleString("pt-BR")} números, todos os finais valem e a regra fica mais simples.`;
   return t;
 }
@@ -329,12 +361,11 @@ function fedCalc(n,prizes,sold){
     if(!sold.has(num)){ steps.push(`${i+1}º prêmio ${fmtB(p)} → ${num}: não foi vendido`); continue; }
     steps.push(`${i+1}º prêmio ${fmtB(p)} → <b>${num}</b>: ✅ vendido`); return {num,k:i,steps,p:ps};
   }
-  const v=+ps[0].slice(-d), base=v===0?m:v, ls=[...sold].sort((a,b)=>a-b);
-  if(!ls.length) return {err:"Não há números pagos neste sorteio.",steps};
-  const num=ls.find(x=>x>=base)||ls[0]; steps.push(`Nenhum dos 5 serviu → número vendido mais próximo acima de ${base}: <b>${num}</b>`);
-  return {num,k:-1,steps,p:ps};
+  if(!sold.size) return {err:"Não há números pagos neste sorteio.",steps};
+  steps.push(`Nenhum dos 5 serviu → 🎲 o número será sorteado no globo, só entre os ${sold.size} números vendidos`);
+  return {num:0,globo:true,k:-1,steps,p:ps};
 }
-const fedLine=(f,num)=>!f?"":f.k>=0?`🎫 Loteria Federal: ${f.k+1}º prêmio ${fmtB(f.p[f.k])} → número ${num}`:`🎫 Loteria Federal: nenhum dos 5 prêmios serviu (1º prêmio ${fmtB(f.p[0])}); valeu o número vendido mais próximo: ${num}`;
+const fedLine=(f,num)=>!f?"":f.k>=0?`🎫 Loteria Federal: ${f.k+1}º prêmio ${fmtB(f.p[f.k])} → número ${num}`:`🎫 Loteria Federal: nenhum dos 5 prêmios serviu (1º prêmio ${fmtB(f.p[0])}); o número ${num} saiu no globo, entre os números vendidos`;
 const dtTxt=(dt,hr)=>/^\d{4}-\d{2}-\d{2}$/.test(dt||"")?dt.split("-").reverse().join("/")+(/^\d{2}:\d{2}$/.test(hr||"")?" às "+hr:""):"";
 const unesc=s=>{ const t=document.createElement("textarea"); t.innerHTML=String(s||""); return t.value; };
 const maskCpf=c=>c?String(c).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"***.$2.$3-**"):"";
@@ -416,13 +447,13 @@ $("winOk").onclick=closeOv;
 <script>
 // ===================== APRESENTADOR =====================
 const HK="sorte_host_v1", RFK="sorte_rf_v1";
-const H={on:false,server:DEFAULT_SRV,code:"",kp:null,sk:null,fp:"",pix:{k:"",n:"",c:""},link:"",players:{},rej:[],mq:null,started:false,stT:null,last:""};
+const H={nt:false,tg:{on:false,t:"",c:"",n:""},wa:{on:false,p:"",k:""},on:false,server:DEFAULT_SRV,code:"",kp:null,sk:null,fp:"",pix:{k:"",n:"",c:""},link:"",players:{},rej:[],mq:null,started:false,stT:null,last:""};
 const RF={list:[],seen:new Set(),rsp:{},notes:[],anim:{},pg:{},op:{}};
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
 try{ const d=JSON.parse(localStorage.getItem(HK)||"null"); if(d) Object.assign(H,d,{mq:null,started:false,stT:null,last:""}); }catch(e){}
 try{ const d=JSON.parse(localStorage.getItem(RFK)||"null"); if(d){ RF.list=d.list||[]; RF.seen=new Set(d.seen||[]); RF.rsp=d.rsp||{}; RF.notes=d.notes||[]; } }catch(e){}
 if(!H.code) H.code=newCode();
-function hSave(){ try{ localStorage.setItem(HK,JSON.stringify({on:H.on,server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej})); }catch(e){} }
+function hSave(){ try{ localStorage.setItem(HK,JSON.stringify({on:H.on,server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej,nt:H.nt,wa:H.wa,tg:H.tg})); }catch(e){} }
 function rfSave(){ try{ localStorage.setItem(RFK,JSON.stringify({list:RF.list,seen:[...RF.seen].slice(-800),rsp:RF.rsp,notes:RF.notes.slice(-30)})); }catch(e){} }
 const hLive=()=>H.on&&H.mq&&H.mq.ready;
 const hTopic=k=>"sorte/"+H.code.toLowerCase()+"/"+k;
@@ -450,7 +481,7 @@ async function decData(x){
 }
 // ---- estado da sala publicado para os jogadores (chave pública, PIX e nomes recusados)
 function pubState(){ clearTimeout(H.stT); H.stT=setTimeout(()=>{ if(!hLive()) return;
-  const s={t:"s",pk:H.kp?H.kp.pub:null,spk:H.sk?{kty:"EC",crv:"P-256",x:H.sk.pub.x,y:H.sk.pub.y}:null,pix:H.pix.k?{k:H.pix.k,n:H.pix.n,c:H.pix.c}:null,rej:H.rej.slice(-80),ts:Date.now()};
+  const s={t:"s",pk:H.kp?H.kp.pub:null,spk:H.sk?{kty:"EC",crv:"P-256",x:H.sk.pub.x,y:H.sk.pub.y}:null,pix:H.pix.k?{k:H.pix.k,n:H.pix.n,c:H.pix.c}:null,rej:H.rej.slice(-80),wa:H.wa&&H.wa.on&&waOk(H.wa)?{p:H.wa.p,k:H.wa.k}:null,tg:H.tg&&H.tg.on&&tgOk(H.tg)?{t:H.tg.t,c:H.tg.c}:null,ts:Date.now()};
   hPub("s",s).then(()=>hSt("🟢 Sala ligada · código "+H.code+". Os jogadores já podem entrar.")); },200); }
 function hConnect(){
   if(H.mq){ H.mq.close(); H.mq=null; }
@@ -543,6 +574,7 @@ function rfOnRq(m){
   const pr=priceFor(r.tiers,nums.length); if(!pr) return fail("Não é possível comprar "+nums.length+" número(s) com os valores atuais deste sorteio.");
   const o={oid:rnd(8),cid,name,cpf:pl.cpf,tel:pl.tel||"",nums:nums.sort((a,b)=>a-b),c:pr.cents,st:"pend",phys:false,ts:Date.now()};
   r.orders.push(o); rfRspSet(cid,rid,{ok:true,oid:o.oid,n:o.nums,c:o.c,rep});
+  sndNotify(); hNotify("🍀 Nova reserva: "+unesc(name),`${o.nums.length} número(s) em "${r.title}" · ${brl(o.c)}. Confira o PIX e toque em Recebi.`);
   rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" (${brl(o.c)}) — aguardando pagamento.`);
   rfChanged(r,[cid]);
 }
@@ -696,7 +728,7 @@ let fedR=null;
 function fedPrev(){ const r=RF.list.find(x=>x.id===fedR); if(!r||!$("fedPrev")) return;
   const c=fedCalc(r.n,[...document.querySelectorAll(".fedp")].map(x=>x.value),rfSets(r).sold);
   const w=c.num?r.orders.find(o=>o.st==="paid"&&o.nums.includes(c.num)):null;
-  $("fedPrev").innerHTML=(c.steps.length?c.steps.join("<br>"):"Digite os prêmios para ver o ganhador.")+(c.num?`<br><br>🏆 Ganhador: <b>${w?w.name:"?"}</b> com o número <b>${c.num}</b>`:c.err&&c.steps.length?`<br>${c.err}`:"");
+  $("fedPrev").innerHTML=(c.steps.length?c.steps.join("<br>"):"Digite os prêmios para ver o ganhador.")+(c.num?`<br><br>🏆 Ganhador: <b>${w?w.name:"?"}</b> com o número <b>${c.num}</b>`:c.globo?`<br><br>Ao confirmar, o globo gira na hora.`:c.err&&c.steps.length?`<br>${c.err}`:"");
 }
 function rfFedForm(r,vals,err){
   vals=vals||["","","","",""]; fedR=r.id;
@@ -711,9 +743,12 @@ function rfFedForm(r,vals,err){
     ${pend?`<p class="empty">${pend} pedido(s) aguardando pagamento ficam de fora e serão cancelados.</p>`:""}</div>`,
     ()=>{ const ps=[...document.querySelectorAll(".fedp")].map(x=>x.value), c=fedCalc(r.n,ps,rfSets(r).sold);
       if(c.err){ rfFedForm(r,ps,c.err); return; }
+      const fed={p:c.p.filter(Boolean),k:c.k,d:fedDig(r.n)};
+      if(c.globo){ showModal("Sortear no globo?",`<b>${esc(r.title)}</b><br><small>${c.steps.join("<br>")}</small><br><br>Nenhum dos 5 prêmios da Federal serviu. Pela regra, o número vencedor agora sai no <b>globo do sistema</b>, só entre os números vendidos.<br><br>⚠️ Confira os números com o site da Caixa. Depois de girar, o resultado <b>não poderá ser refeito nem alterado</b>.`,
+        ()=>rfDraw(r.id,{num:0,fed:{...fed,g:1}}),"🎲 Girar o globo"); return; }
       const w=r.orders.find(o=>o.st==="paid"&&o.nums.includes(c.num));
       showModal("Confirmar resultado?",`<b>${esc(r.title)}</b><div style="font-family:'Baloo 2';font-size:3rem;font-weight:800;color:var(--gold);line-height:1.2;margin:8px 0">${c.num}</div>Ganhador: <b>${w?w.name:"?"}</b><br><small>${c.steps.join("<br>")}</small><br><br>⚠️ Confira os números com o site da Caixa. Depois de confirmado, o resultado <b>não poderá ser refeito nem alterado</b>.`,
-        ()=>rfDraw(r.id,{num:c.num,fed:{p:c.p.filter(Boolean),k:c.k,d:fedDig(r.n)}}),"Confirmar resultado");
+        ()=>rfDraw(r.id,{num:c.num,fed}),"Confirmar resultado");
     },"Calcular ganhador");
   fedPrev();
 }
@@ -722,7 +757,7 @@ $("mM").addEventListener("input",e=>{ if(!e.target.classList.contains("fedp")) r
 function rfDraw(id,fx){
   const r=RF.list.find(x=>x.id===id); if(!r||r.result) return;
   const {sold}=rfSets(r); let num;
-  if(fx) num=fx.num;
+  if(fx&&fx.num) num=fx.num;
   else if(r.scope==="sold"){ const pool=[...sold]; if(!pool.length){ showModal("Sem números vendidos","Não há números pagos para sortear."); return; } num=pool[riN(pool.length)]; }
   else num=1+riN(r.n);
   r.orders.forEach(o=>{ if(o.st==="pend") o.st="cancel"; });
@@ -823,6 +858,60 @@ document.querySelector("#vHost").addEventListener("input",e=>{
   if(!["hPix","hPixName","hPixCity","hLink"].includes(e.target.id)) return;
   H.pix={k:$("hPix").value.trim(),n:$("hPixName").value.trim(),c:$("hPixCity").value.trim()}; H.link=$("hLink").value.trim(); hSave(); pubState();
 });
+
+// ---------- avisos de reserva para o apresentador
+let swReg=null;
+async function swInit(){ try{ if("serviceWorker" in navigator&&location.protocol==="https:") swReg=await navigator.serviceWorker.register("sorte-sw.js"); }catch(e){ swReg=null; } ntUI(); }
+function ntUI(){ const has="Notification" in window, perm=has?Notification.permission:"denied";
+  $("hNt").checked=!!H.nt&&perm==="granted";
+  $("hNtSt").textContent=!has?"Este navegador não mostra notificações.":perm==="denied"?"⚠️ As notificações estão bloqueadas para este site. Libere nas configurações do navegador (cadeado ao lado do endereço → Notificações).":H.nt&&perm==="granted"?(swReg?"✅ Ligado. Deixe o sistema aberto (pode bloquear a tela). Desligue a economia de bateria do navegador para não parar.":"✅ Ligado. ⚠️ Falta o arquivo sorte-sw.js no GitHub: no Android a notificação pode não aparecer sem ele."):"";
+  $("hWaOn").checked=!!(H.wa&&H.wa.on); $("hWaBox").classList.toggle("hide",!(H.wa&&H.wa.on));
+  $("hWaP").value=H.wa.p||""; $("hWaK").value=H.wa.k||"";
+  $("hAvSum").textContent=[H.nt&&perm==="granted"?"📱 celular":"",H.tg&&H.tg.on&&tgOk(H.tg)?"✈️ Telegram":"",H.wa&&H.wa.on&&waOk(H.wa)?"💬 WhatsApp":""].filter(Boolean).join(" + ")||"desligados";
+}
+async function hNotify(title,body){
+  if(!H.nt||!("Notification" in window)||Notification.permission!=="granted") return;
+  const opt={body,icon:"",tag:"sorte-"+Date.now(),vibrate:[200,100,200,100,300],requireInteraction:false,data:{url:location.href}};
+  try{ const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration()); if(reg){ await reg.showNotification(title,opt); return; } }catch(e){}
+  try{ new Notification(title,opt); }catch(e){}
+}
+$("hNt").onchange=async()=>{
+  if(!$("hNt").checked){ H.nt=false; hSave(); ntUI(); return; }
+  if(!("Notification" in window)){ ntUI(); return; }
+  let p=Notification.permission; if(p==="default"){ try{ p=await Notification.requestPermission(); }catch(e){} }
+  H.nt=p==="granted"; hSave(); ntUI(); if(H.nt) hNotify("🔔 Avisos ligados","Você vai receber um aviso quando alguém reservar números.");
+};
+$("hWaOn").onchange=()=>{ H.wa.on=$("hWaOn").checked; hSave(); ntUI(); pubState(); };
+["hWaP","hWaK"].forEach(id=>$(id).addEventListener("input",()=>{ let p=$("hWaP").value.replace(/[^\d+]/g,""); if(p&&p[0]!=="+") p="+"+p.replace(/\+/g,""); H.wa.p=p; H.wa.k=$("hWaK").value.replace(/\D/g,""); hSave(); $("hAvSum").textContent=""; clearTimeout(H.waT); H.waT=setTimeout(()=>{ ntUI(); pubState(); },800); }));
+$("hWaT").onclick=()=>{ if(!waOk(H.wa)){ showModal("Confira os dados","Digite o seu WhatsApp com DDI (ex.: <b>+5511999999999</b>) e a chave que o CallMeBot mandou."); return; }
+  waSend(H.wa,"✅ Teste do Número da sorte: os avisos de reserva vão chegar aqui."); sndOk();
+  showModal("Mensagem enviada","Em até 1 minuto deve chegar no seu WhatsApp: <b>✅ Teste do Número da sorte…</b><br><br>Se não chegar, confira o número (com +55 e DDD) e a chave. O robô do CallMeBot às vezes demora ou fica fora do ar."); };
+swInit();
+
+// ---- Telegram: conectar o robô e achar a conversa sozinho
+function tgUI(){ const g=H.tg; $("hTgOn").checked=!!g.on; $("hTgBox").classList.toggle("hide",!g.on);
+  if(document.activeElement!==$("hTgT")) $("hTgT").value=g.t||""; if(document.activeElement!==$("hTgI")) $("hTgI").value=g.c||"";
+  $("hTgSt").textContent=!g.t?"":!tgTok(g.t)?"⚠️ Essa chave não parece certa. Copie de novo do @BotFather.":tgOk(g)?`✅ Conectado${g.n?" ao robô @"+g.n:""}. Os avisos vão chegar no seu Telegram.`:"Falta conectar: abra o seu robô, toque em Iniciar e depois em 🔗 Conectar."; }
+async function tgApi(t,m,q){ const r=await fetch("https://api.telegram.org/bot"+t+"/"+m+(q?"?"+new URLSearchParams(q):"")); return r.json(); }
+$("hTgOn").onchange=()=>{ H.tg.on=$("hTgOn").checked; hSave(); tgUI(); ntUI(); pubState(); };
+$("hTgT").addEventListener("input",()=>{ const t=$("hTgT").value.trim().replace(/\s/g,""); if(t!==H.tg.t){ H.tg.t=t; H.tg.c=""; H.tg.n=""; } hSave(); tgUI(); });
+$("hTgI").addEventListener("input",()=>{ H.tg.c=$("hTgI").value.replace(/[^\d-]/g,""); hSave(); tgUI(); ntUI(); pubState(); });
+$("hTgC").onclick=async()=>{ const t=H.tg.t;
+  if(!tgTok(t)){ showModal("Confira a chave","Cole a chave (token) que o @BotFather mandou. Ela é parecida com <b>7123456789:AAHk…</b>"); return; }
+  $("hTgSt").textContent="⏳ Conectando…";
+  try{
+    const me=await tgApi(t,"getMe"); if(!me.ok){ $("hTgSt").textContent="⚠️ O Telegram recusou essa chave. Copie de novo do @BotFather."; return; }
+    H.tg.n=me.result.username||"";
+    const up=await tgApi(t,"getUpdates",{limit:100}); const ms=(up.result||[]).map(u=>u.message||u.edited_message).filter(m=>m&&m.chat&&m.chat.type==="private");
+    if(!ms.length){ hSave(); $("hTgSt").textContent=`⚠️ Robô @${H.tg.n} encontrado, mas falta você abrir ele no Telegram e tocar em Iniciar (ou mandar um "oi"). Depois toque em 🔗 Conectar de novo.`; return; }
+    const last=ms[ms.length-1]; H.tg.c=String(last.chat.id); hSave(); tgUI(); ntUI(); pubState();
+    tgSend(H.tg,"✅ Pronto! Os avisos de reserva do Número da sorte vão chegar aqui."); sndOk();
+  }catch(e){ $("hTgSt").textContent="⚠️ Não consegui falar com o Telegram daqui. Confira a internet ou use a opção “Colocar o ID da conversa à mão”."; }
+};
+$("hTgS").onclick=()=>{ if(!tgOk(H.tg)){ showModal("Falta conectar","Cole a chave, abra o seu robô no Telegram, toque em <b>Iniciar</b> e depois em <b>🔗 Conectar</b>."); return; }
+  tgSend(H.tg,"✅ Teste do Número da sorte: os avisos de reserva vão chegar aqui."); sndOk();
+  showModal("Mensagem enviada","Em alguns segundos deve chegar no seu Telegram: <b>✅ Teste do Número da sorte…</b><br><br>Se não chegar, toque em 🔗 Conectar de novo."); };
+tgUI();
 // a cada 60 s o apresentador publica tudo de novo, assinado: se alguém sobrescrever algo no servidor, se corrige sozinho
 setInterval(()=>{ if(hLive()){ pubState(); rfPublishAll(); } },60000);
 setInterval(()=>{ if(H.started) rfExpire(); },15000);
@@ -902,7 +991,7 @@ async function handleSigned(tp,raw){
 }
 function onState(m){
   if(!m||m.t!=="s") return;
-  S.pix=m.pix||null;
+  S.pix=m.pix||null; S.wa=waOk(m.wa)?{p:m.wa.p,k:m.wa.k}:null; S.tg=tgOk(m.tg)?{t:m.tg.t,c:String(m.tg.c)}:null;
   if(m.pk&&JSON.stringify(m.pk)!==JSON.stringify(S.hostKey)){ S.hostKey=m.pk; S.x=""; S.xf=""; }
   if((m.rej||[]).some(r=>r.c===S.cid&&r.k===nk(S.name))){ nameTaken(); return; }
   pSave(); encCpf(); rfcRender();
@@ -1039,7 +1128,9 @@ async function rfcFin(id){
   const q=RFC.qty[id]||1, sel=[...(RFC.sel[id]||[])];
   if(sel.length!==q){ RFC.msg[id]="Escolha exatamente "+q+" número(s)."; sndBuzz(); rfcRender(); return; }
   const rid=rnd(10); RFC.wait[rid]={rf:id,done:false}; RFC.msg[id]="⏳ Reservando seus números…"; rfcRender();
-  try{ await post({t:"q",k:"o",id:rid,rf:id,cid:S.cid,mode:RFC.mode[id]==="rand"?"fill":"pick",q,nums:sel,ts:Date.now()},"rq/"+rid); }
+  try{ await post({t:"q",k:"o",id:rid,rf:id,cid:S.cid,mode:RFC.mode[id]==="rand"?"fill":"pick",q,nums:sel,ts:Date.now()},"rq/"+rid);
+    if((S.wa||S.tg)&&Date.now()-(RFC.waTs||0)>45000){ RFC.waTs=Date.now(); const r=RFC.list[id], txt=`🍀 Número da sorte: ${S.name} quer reservar ${q} número(s) em "${unesc(r?r.t:"")}". Abra o sistema para confirmar a reserva.`;
+      if(S.tg) tgSend(S.tg,txt); if(S.wa) waSend(S.wa,txt); } }
   catch(e){ delete RFC.wait[rid]; RFC.msg[id]="❌ Sem conexão com o apresentador. Tente de novo."; sndBuzz(); rfcRender(); return; }
   setTimeout(()=>{ const w=RFC.wait[rid]; if(w&&!w.done){ RFC.msg[id]="⌛ O apresentador ainda não respondeu. Se ele estiver com a sala ligada, a resposta chega em instantes."; rfcRender(); } },20000);
 }
