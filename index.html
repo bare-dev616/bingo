@@ -59,6 +59,7 @@ input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--l
 .cart{background:#fff;color:#111;border-radius:12px;padding:8px;border:3px solid transparent}
 .cart.win{border-color:var(--gold);box-shadow:0 0 0 4px rgba(255,200,61,.5)}
 .cart.man .grid span{cursor:pointer}
+.ccode{font-family:"Baloo 2";font-weight:800;font-size:.95rem;letter-spacing:2px;color:#5a3fd6;text-align:center;margin:-2px 0 4px}
 .cart h3{margin:0 0 4px;font-family:"Baloo 2";font-size:.95rem;display:flex;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;text-align:center}
 .grid b{font-family:"Baloo 2";color:#fff;border-radius:6px;font-size:.9rem}
@@ -101,11 +102,10 @@ body.v-sorte .vb{display:none!important}
   <h2>Sala do bingo</h2>
   <div class="row">
     <div><label for="sName">Seu nome</label><input id="sName" placeholder="Nome do jogador"></div>
-    <div><label for="sCpf">Seu CPF</label><input id="sCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"></div>
     <div><label for="sRoom">Código da sala</label><input id="sRoom" placeholder="Ex.: K7Q2XM" autocapitalize="characters"></div>
     <button class="btn" id="joinBtn">Entrar na sala</button>
   </div>
-  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b> e autorizo informar meu CPF ao apresentador desta sala. Meu CPF é criptografado: só o apresentador consegue vê-lo.</span></label>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b>.</span></label>
   <details style="margin-top:10px"><summary class="empty">Servidor (só mude se o apresentador pedir)</summary>
     <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
   <div class="banner" id="conn">Digite seu nome e o código da sala informado pelo apresentador.</div>
@@ -269,6 +269,7 @@ let lastK="";
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   syncPres(); } // avisa o apresentador quando muda o número de cartelas ou de cartelas pifadas
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"null"); if(d) S={...S,...d}}catch(e){}
+  S.cpf=""; S.x=""; S.xf=""; ensureCodes(); (S.prevCards||[]).forEach(c=>{ if(!c.code) c.code=newCode(); });
   if(S.server==="https://ntfy.sh") S.server=DEFAULT_SRV;
   if(!S.cid) S.cid=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>b.toString(16).padStart(2,"0")).join("");}
 const url=()=>`${S.server}/bingo-${S.room.toLowerCase()}`;
@@ -342,16 +343,14 @@ const cpfDigits=t=>String(t).replace(/\D/g,"");
 function cpfOk(t){ t=cpfDigits(t); if(t.length!==11||/^(\d)\1{10}$/.test(t)) return false;
   for(let k=9;k<11;k++){ let d=0; for(let i=0;i<k;i++) d+=t[i]*(k+1-i); d=(d*10)%11%10; if(+t[k]!==d) return false; } return true; }
 const fmtCpf=t=>{ t=cpfDigits(t).slice(0,11); return t.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/,"$1.$2.$3").replace(/\.(\d{3})(\d)/,".$1-$2"); };
-$("sCpf").oninput=()=>{ $("sCpf").value=fmtCpf($("sCpf").value); };
 function join(){
-  const name=$("sName").value.trim(), room=$("sRoom").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), cpf=cpfDigits($("sCpf").value);
+  const name=$("sName").value.trim(), room=$("sRoom").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(!name||!room){showModal("Falta algo","Digite seu nome e o código da sala.");return;}
-  if(!cpfOk(cpf)){showModal("CPF inválido","Confira o CPF digitado. São 11 números.");return;}
   if(!$("sAdult").checked){showModal("Confirme a idade","Marque a caixa 🔞 para confirmar que você tem 18 anos ou mais.");return;}
   if(S.room&&S.room!==room){S.cards=[];S.sid="";S.ts=0;S.drawn=[];S.x="";S.xf="";S.hostKey=null;S.hfp="";}
   if(S.linkRoom!==room) S.linkK=""; // a chave do link só vale para a sala do link
   if(S.banned&&S.banned!==room) S.banned=""; else if(S.banned===room) S.banned="";
-  S.name=name; S.room=room; S.cpf=cpf; S.adult=true; S.server=($("sServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,""); S.joined=true;
+  S.name=name; S.room=room; S.cpf=""; S.adult=true; S.server=($("sServer").value.trim()||DEFAULT_SRV).replace(/\/+$/,""); S.joined=true;
   save(); connect(); renderAll();
 }
 $("joinBtn").onclick=join;
@@ -368,13 +367,13 @@ function goBanned(){ presOff(); S.banned=S.room; S.joined=false; closeNet(); sav
 let adjPend=null;
 // ---------- Modo 1: saldo de cartelas, escolha por rodada e desconto no início da rodada
 const rKey=()=>S.sid+"|"+S.round;
-function newCard(){ return {id:0,g:makeCard(),m:[],sent:false,from:0}; }
+function newCard(){ return {id:0,g:makeCard(),m:[],sent:false,from:0,code:newCode()}; }
 // antes da rodada começar: mostra as cartelas que vão ser usadas (ainda não descontadas)
 function rebuildPreview(force){
   if(S.cm!=="r"||!S.sid||S.drawn.length||S.ended) return;
   const n=Math.max(0,Math.min(S.selWant,S.saldo||0)), base=S.keepNext?(S.prevCards||[]):[];
   let cur=force?[]:S.cards.slice(0,n);
-  while(cur.length<n){ const b=base[cur.length]; cur.push(b?{id:0,g:b.g,m:[],sent:false,from:0}:newCard()); }
+  while(cur.length<n){ const b=base[cur.length]; cur.push(b?{id:0,g:b.g,m:[],sent:false,from:0,code:b.code||newCode()}:newCard()); }
   cur.forEach((c,i)=>{ c.id=i+1; c.from=0; }); S.cards=cur;
 }
 // quando sai a primeira bola: valida e desconta do saldo a quantidade escolhida
@@ -444,12 +443,12 @@ function applyState(m){
   if(sidCh){ if(S.cards.length||S.orders.length||S.saldo) info="A sala foi reiniciada pelo apresentador. Suas cartelas foram limpas."; S.cards=[]; S.orders=[]; S.saldo=0; S.prevCards=[]; S.usedKey=""; S.preKey=""; S.inUse=0; S.tu=0; S.askedKey=""; S.cm=cm; }
   else if(cm!==S.cm){ // o apresentador escolheu o modo (só é possível antes da primeira rodada)
     if(cm==="r"){ S.saldo=(S.saldo||0)+S.cards.length; S.cards=[]; info="💳 Este bingo usa saldo de cartelas: em cada rodada você escolhe quantas usar."; }
-    else { const n=S.saldo||0; S.saldo=0; S.cards=[]; for(let i=0;i<n;i++) S.cards.push({id:i+1,g:makeCard(),m:[],sent:false,from:0}); }
+    else { const n=S.saldo||0; S.saldo=0; S.cards=[]; for(let i=0;i<n;i++) S.cards.push({id:i+1,g:makeCard(),m:[],sent:false,from:0,code:newCode()}); }
     S.cm=cm;
   }
   if(!sidCh&&rdCh&&S.cm==="r"){ // fim da rodada no Modo 1: guarda os números jogados e pergunta manter ou nova
     const pk=S.sid+"|"+S.round;
-    if(S.usedKey===pk&&S.cards.length){ S.prevCards=S.cards.map(c=>({g:c.g})); askAfter=pk; }
+    if(S.usedKey===pk&&S.cards.length){ S.prevCards=S.cards.map(c=>({g:c.g,code:c.code})); askAfter=pk; }
     S.cards=[]; S.inUse=0;
   }
   else if(rdCh&&S.cards.length){ // nova rodada: as cartelas ficam, só as marcações zeram
@@ -471,7 +470,7 @@ function applyState(m){
 
 // ---------- CPF criptografado: só o apresentador (dono da chave privada) consegue abrir
 async function fpOf(j){ return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(j.n))).slice(0,6),b=>b.toString(16).padStart(2,"0")).join(""); }
-async function encCpf(){
+async function encCpf(){ return; // CPF não é mais pedido
   try{
     if(!S.cpf||!S.hostKey||!S.joined) return;
     const f=S.hfp; if(!f) return; // só criptografa para um apresentador já conferido
@@ -514,7 +513,8 @@ let ovMode="";
 function celebrate(win){
   ovMode=win?"win":"pend";
   $("winBig").innerHTML=win?"BINGO!<br>VOCÊ GANHOU!":"BINGO!";
-  const extra=win?[S.prize?"Prêmio: <b>"+esc(S.prize)+"</b>":"",S.bingo&&S.bingo.note?esc(S.bingo.note):""].filter(Boolean).join("<br>"):"Você completou! Aguarde a conferência do apresentador.";
+  const codes=S.cards.filter(c=>pat(c)).map(c=>c.code).filter(Boolean);
+  const extra=win?[S.prize?"Prêmio: <b>"+esc(S.prize)+"</b>":"",S.bingo&&S.bingo.note?esc(S.bingo.note):"",codes.length?"Código da cartela: <b>"+codes.join(", ")+"</b>":""].filter(Boolean).join("<br>"):"Você completou! Aguarde a conferência do apresentador."+(codes.length?"<br>Código da cartela: <b>"+codes.join(", ")+"</b>":"");
   $("winSub").innerHTML=extra; $("winOv").classList.remove("hide"); fireworks(true); sndWin();
   setTimeout(()=>say(win?"Bingo! Você ganhou! Parabéns!":"Bingo!"),1300);
   try{ if(navigator.vibrate) navigator.vibrate(win?[200,100,200,100,400]:[150]); }catch(e){}
@@ -548,11 +548,14 @@ function pat(c){
   const f=L.find(l=>l.every(h)); return f?nums(f):null;
 }
 const rnd=n=>Array.from(crypto.getRandomValues(new Uint32Array(n)),x=>"abcdefghijklmnopqrstuvwxyz0123456789"[x%36]).join("");
-function swapAll(){ S.cards.forEach(c=>{c.g=makeCard();c.m=[];c.sent=false;c.code="";}); }
+// código da cartela: o ganhador informa ao apresentador para confirmar que a cartela é dele (sem CPF)
+const newCode=()=>"B-"+Array.from(crypto.getRandomValues(new Uint32Array(5)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
+function ensureCodes(){ let ch=false; S.cards.forEach(c=>{ if(!c.code){ c.code=newCode(); ch=true; } }); return ch; }
+function swapAll(){ S.cards.forEach(c=>{c.g=makeCard();c.m=[];c.sent=false;c.code=newCode();}); }
 function addCards(n,swap){
   const late=S.drawn.length>0; // pago depois do 1º sorteio: entra só na próxima rodada
   if(swap&&!late) swapAll();
-  for(let i=0;i<n;i++) S.cards.push({id:S.cards.length+1,g:makeCard(),m:[],sent:false,code:"",from:late?S.round+1:0});
+  for(let i=0;i<n;i++) S.cards.push({id:S.cards.length+1,g:makeCard(),m:[],sent:false,code:newCode(),from:late?S.round+1:0});
   $("qty").value=S.cards.length||1;
   return late;
 }
@@ -634,9 +637,9 @@ async function send(c){
   c.sent=true; save(); renderCards();
   if(S.cPend!==S.sid+"|"+S.round+"|"+S.drawn.length){ S.cPend=S.sid+"|"+S.round+"|"+S.drawn.length; celebrate(false); }
   try{
-    const r=await post({t:"b",sid:S.sid,round:S.round,name:S.name,cid:S.cid,card:c.id,nums,balls:S.drawn.length,st:S.st|0,ts:Date.now()},`b/${S.round}-${S.st|0}-${c.id}-${S.cid}`);
+    const r=await post({t:"b",sid:S.sid,round:S.round,name:S.name,cid:S.cid,card:c.id,code:c.code||"",nums,balls:S.drawn.length,st:S.st|0,ts:Date.now()},`b/${S.round}-${S.st|0}-${c.id}-${S.cid}`);
     if(!r.ok) throw new Error(r.status);
-    info=`🎉 Sua cartela #${c.id} fechou! O apresentador foi avisado e vai conferir.`;
+    info=`🎉 Sua cartela #${c.id} fechou! O apresentador foi avisado e vai conferir. Seu código: ${c.code||"—"} (ele pode pedir para você falar).`;
   }catch(e){
     c.sent=false; c.tries=(c.tries||0)+1; save(); info="⚠️ Não consegui avisar o apresentador agora. Tentando de novo…";
     if(c.tries<=8) setTimeout(()=>{ if(!c.sent&&pat(c)) send(c); },3000);
@@ -669,7 +672,7 @@ function renderCards(){
     for(let r=0;r<5;r++) for(let k=0;k<5;k++){const v=c.g[k][r]; cells+=`<span data-c="${c.id}" data-v="${v}" class="${isHit(c,v)?"m":""} ${pn.includes(v)?"miss":""}">${v||"★"}</span>`;}
     const head=COL.map((l,i)=>`<b style="background:${COLORS[i]};color:${i==2?"#222":"#fff"}">${l}</b>`).join("");
     const w=pat(c);
-    return `<div class="cart ${w?"win":""} ${pn.length&&!w?"pif":""} ${S.auto?"":"man"}"><h3><span>#${c.id}${w?" 🏆":pn.length?" 🔥 pifada":""}${act(c)?"":" ⏳ próx. rodada"}</span><span>${S.name}</span></h3><div class="grid">${head}${cells}</div></div>`;
+    return `<div class="cart ${w?"win":""} ${pn.length&&!w?"pif":""} ${S.auto?"":"man"}"><h3><span>#${c.id}${w?" 🏆":pn.length?" 🔥 pifada":""}${act(c)?"":" ⏳ próx. rodada"}</span><span>${esc(S.name)}</span></h3><div class="ccode">🔑 ${c.code||"—"}</div><div class="grid">${head}${cells}</div></div>`;
   }).join("")||'<span class="empty">Compre cartelas antes do primeiro sorteio.</span>';
   renderStatus(); syncPres();
 }
@@ -709,12 +712,12 @@ function renderAll(anim){
 
 // ---------- início
 load();
-$("qty").value=S.cards.length||1; $("sName").value=S.name; $("sCpf").value=fmtCpf(S.cpf); $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server; $("fill").value=S.auto?"1":"0";
+$("qty").value=S.cards.length||1; S.cpf=""; S.x=""; S.xf=""; $("sName").value=S.name; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server; $("fill").value=S.auto?"1":"0";
 const q=new URLSearchParams(location.search), qs=(q.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 if(qs){ S.linkK=q.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=q.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
   if(S.joined&&S.room!==qs){ S.joined=false; } // veio de um link de outra sala
   setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e toque em Entrar."); }
-if(S.joined&&(!cpfOk(S.cpf)||!S.adult)){ S.joined=false; save(); setConn("🔒 O sistema foi atualizado: informe seu CPF e confirme que tem 18 anos para entrar."); }
+if(S.joined&&!S.adult){ S.joined=false; save(); setConn("🔒 Confirme que tem 18 anos para entrar."); }
 renderAll();
 if(S.joined&&S.room&&(!qs||S.room===qs)) connect();
 </script>
@@ -806,7 +809,7 @@ function rfcCard(r){
 function rfcRender(){
   const el=$("rfcList"); if(!el) return;
   const on=S.joined&&!S.banned;
-  $("rfcWarn").textContent=!on?"Entre na sala primeiro (nome, CPF e confirmação de 18 anos).":!isMq(S.server)?"Os sorteios só funcionam com o servidor padrão (wss://…).":"";
+  $("rfcWarn").textContent=!on?"Entre na sala primeiro (nome e confirmação de 18 anos).":!isMq(S.server)?"Os sorteios só funcionam com o servidor padrão (wss://…).":"";
   if(!document.body.classList.contains("v-sorte")) return;
   const a=document.activeElement; if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)){ RFC.dirty=true; return; }
   RFC.dirty=false;

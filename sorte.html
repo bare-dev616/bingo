@@ -82,15 +82,14 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
   <h2>Entrar na sala</h2>
   <div class="row">
     <div><label for="sName">Seu nome</label><input id="sName" placeholder="Nome e sobrenome" maxlength="30"></div>
-    <div><label for="sCpf">Seu CPF</label><input id="sCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"></div>
     <div><label for="sTel">Telefone (WhatsApp)</label><input id="sTel" type="tel" inputmode="tel" maxlength="16" placeholder="(11) 99999-9999"></div>
     <div><label for="sRoom">Código da sala</label><input id="sRoom" placeholder="Ex.: K7Q2XM" autocapitalize="characters"></div>
   </div>
-  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b> e autorizo informar meu CPF e telefone ao apresentador desta sala. Eles são criptografados: só o apresentador consegue vê-los.</span></label>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--tx);font-size:.95rem"><input type="checkbox" id="sAdult" style="width:22px;height:22px;flex:none;margin-top:2px"><span>🔞 Confirmo que tenho <b>18 anos ou mais</b> e autorizo informar meu telefone ao apresentador desta sala. Ele é criptografado: só o apresentador consegue ver.</span></label>
   <button class="btn big" id="joinBtn" style="margin-top:12px">Entrar na sala</button>
   <details style="margin-top:10px"><summary class="empty">Servidor (só mude se o apresentador pedir)</summary>
     <div style="margin-top:8px"><input id="sServer" value="wss://broker.hivemq.com:8884/mqtt"></div></details>
-  <div class="banner" id="conn">Digite seu nome, CPF, telefone e o código da sala informado pelo apresentador.</div>
+  <div class="banner" id="conn">Digite seu nome, telefone e o código da sala informado pelo apresentador.</div>
 </section>
 <div id="rfcList"></div>
 </div>
@@ -453,6 +452,7 @@ const newCode=()=>Array.from(crypto.getRandomValues(new Uint32Array(6)),x=>"ABCD
 try{ const d=JSON.parse(localStorage.getItem(HK)||"null"); if(d) Object.assign(H,d,{mq:null,started:false,stT:null,last:""}); }catch(e){}
 try{ const d=JSON.parse(localStorage.getItem(RFK)||"null"); if(d){ RF.list=d.list||[]; RF.seen=new Set(d.seen||[]); RF.rsp=d.rsp||{}; RF.notes=d.notes||[]; } }catch(e){}
 if(!H.code) H.code=newCode();
+Object.values(H.players||{}).forEach(p=>{ p.cpf=""; }); RF.list.forEach(r=>{ (r.orders||[]).forEach(o=>{ o.cpf=""; }); if(r.result) r.result.cpf=""; }); // CPF não é mais guardado
 function hSave(){ try{ localStorage.setItem(HK,JSON.stringify({on:H.on,server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej,nt:H.nt,wa:H.wa,tg:H.tg})); }catch(e){} }
 function rfSave(){ try{ localStorage.setItem(RFK,JSON.stringify({list:RF.list,seen:[...RF.seen].slice(-800),rsp:RF.rsp,notes:RF.notes.slice(-30)})); }catch(e){} }
 const hLive=()=>H.on&&H.mq&&H.mq.ready;
@@ -510,14 +510,14 @@ async function joinOne(cid,raw){
   if(H.rej.some(r=>r.c===cid)){ H.rej=H.rej.filter(r=>r.c!==cid); pubState(); }
   const old=H.players[cid];
   if(old&&old.ed){ old.ppk={kty:"EC",crv:"P-256",x:m.ppk.x,y:m.ppk.y}; hSave(); renderPlayers(); return; } // dados corrigidos pelo apresentador ficam valendo
-  H.players[cid]={n:name,cpf:dd.cpf||(old&&old.cpf)||"",tel:dd.tel||(old&&old.tel)||"",ts:old?old.ts:Date.now(),ppk:{kty:"EC",crv:"P-256",x:m.ppk.x,y:m.ppk.y}};
+  H.players[cid]={n:name,cpf:"",tel:dd.tel||(old&&old.tel)||"",ts:old?old.ts:Date.now(),ppk:{kty:"EC",crv:"P-256",x:m.ppk.x,y:m.ppk.y}};
   hSave(); renderPlayers();
 }
 function renderPlayers(){
   const e=Object.entries(H.players).sort((a,b)=>a[1].n.localeCompare(b[1].n,"pt-BR"));
   $("hPlN").textContent=e.length;
   $("hPlList").innerHTML=e.length?e.map(([cid,p])=>{ const q=RF.list.reduce((a,r)=>a+r.orders.filter(o=>o.cid===cid&&o.st==="paid").reduce((x,o)=>x+o.nums.length,0),0);
-    return `<div class="ord"><span><b>${p.n}</b> · ${p.cpf?"CPF "+fmtCpf(p.cpf):"⚠️ CPF não recebido"}${p.tel?" · 📞 "+fmtTel(p.tel):""} · ${q} número(s) comprado(s)${p.ed?" · ✏️ editado":""}</span><button class="btn alt" data-pe="${cid}">✏️ Editar</button></div>`; }).join(""):'<p class="empty">Ninguém entrou ainda.</p>';
+    return `<div class="ord"><span><b>${p.n}</b>${p.tel?" · 📞 "+fmtTel(p.tel):" · ⚠️ telefone não recebido"} · ${q} número(s) comprado(s)${p.ed?" · ✏️ editado":""}</span><button class="btn alt" data-pe="${cid}">✏️ Editar</button></div>`; }).join(""):'<p class="empty">Ninguém entrou ainda.</p>';
 }
 // ---- publicação dos sorteios (os jogadores só veem números vendidos e reservados, sem nomes nem CPF)
 function rfSets(r){ const sold=new Set(), res=new Set(); r.orders.forEach(o=>{ if(o.st==="paid") o.nums.forEach(n=>sold.add(n)); else if(o.st==="pend") o.nums.forEach(n=>res.add(n)); }); return {sold,res}; }
@@ -549,8 +549,8 @@ function rfOnRq(m){
   if(!H.on||!m||m.t!=="q") return;
   const rid=cleanId(m.id); if(!rid||RF.seen.has(rid)) return;
   const cid=cleanId(m.cid), pl=H.players[cid];
-  if(!pl||!pl.cpf){ if(!m._r){ m._r=1; setTimeout(()=>rfOnRq(m),1800); return; }
-    RF.seen.add(rid); rfRspSet(cid,rid,{ok:false,msg:"Seu cadastro (nome e CPF) ainda não chegou ao apresentador. Recarregue a página e tente de novo."}); rfSave(); rfPubMine(cid); return; }
+  if(!pl){ if(!m._r){ m._r=1; setTimeout(()=>rfOnRq(m),1800); return; }
+    RF.seen.add(rid); rfRspSet(cid,rid,{ok:false,msg:"Seu cadastro ainda não chegou ao apresentador. Recarregue a página e tente de novo."}); rfSave(); rfPubMine(cid); return; }
   RF.seen.add(rid);
   if(hLive()) try{ H.mq.pub(hTopic("rq/"+rid),"",true); }catch(e){} // apaga o pedido do servidor depois de lido
   const name=pl.n, r=RF.list.find(x=>x.id===m.rf);
@@ -603,19 +603,18 @@ function rfPhysForm(r,v,err){
   showModal("🏪 Venda física",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">${err}</p>`:""}
     <label>Nome do comprador</label><input id="pfN" value="${esc(v.n||"")}" maxlength="30">
     <label style="margin-top:8px">Telefone (WhatsApp)</label><input id="pfTel" type="tel" inputmode="tel" maxlength="16" value="${esc(v.tel||"")}" placeholder="(11) 99999-9999">
-    <label style="margin-top:8px">CPF (opcional)</label><input id="pfC" inputmode="numeric" value="${esc(v.c||"")}" placeholder="000.000.000-00">
     <label style="margin-top:8px">Números (ex.: 34,12,100 ou 10-20)</label><input id="pfT" value="${esc(v.t||"")}">
     <label style="margin-top:8px">ou quantidade de números aleatórios</label><input id="pfQ" type="number" min="0" max="2000" value="${esc(v.q||"")}">
     <label style="display:flex;gap:10px;align-items:center;margin-top:12px;color:var(--tx);font-size:1rem"><input type="checkbox" id="pfPg" style="width:22px;height:22px" ${v.pg===false?"":"checked"}> Pagamento já recebido</label>
     <small class="empty">Sem marcar, os números ficam reservados como “aguardando pagamento” e você confirma depois.</small></div>`,
-    ()=>{ const vals={n:$("pfN").value,tel:$("pfTel").value,c:$("pfC").value,t:$("pfT").value,q:$("pfQ").value,pg:$("pfPg").checked}; const e=rfPhys(r,vals); if(e) rfPhysForm(r,vals,e); },"Registrar venda");
+    ()=>{ const vals={n:$("pfN").value,tel:$("pfTel").value,t:$("pfT").value,q:$("pfQ").value,pg:$("pfPg").checked}; const e=rfPhys(r,vals); if(e) rfPhysForm(r,vals,e); },"Registrar venda");
 }
 function rfPhys(r,v){
   if(r.result||!r.open) return "As vendas deste sorteio estão encerradas.";
   const name=esc(String(v.n||"").trim().slice(0,30)); if(!name) return "Informe o nome do comprador.";
   if(!telOk(v.tel)) return "Informe o telefone com DDD (ex.: (11) 99999-9999).";
   const tel=telDigits(v.tel);
-  const cpf=String(v.c||"").replace(/\D/g,""); if(cpf&&!cpfOk(cpf)) return "CPF inválido.";
+  const cpf="";
   const occ=rfOcc(r); let nums=[];
   if(String(v.t||"").trim()){
     const p=parseNums(v.t,r.n); if(p.out.length) return "Número inválido: "+p.out.join(", ");
@@ -703,15 +702,13 @@ function rfEditPerson(r,oids,cid0,v,err){
   showModal("✏️ Editar dados do comprador",`<div style="text-align:left">${err?`<p style="color:var(--O);font-weight:700">⚠️ ${err}</p>`:""}
     <label>Nome</label><input id="peN" maxlength="30" value="${esc(v.n)}">
     <label style="margin-top:8px">Telefone (WhatsApp)</label><input id="peT" type="tel" inputmode="numeric" value="${esc(v.tel)}" placeholder="(11) 99999-9999">
-    <label style="margin-top:8px">CPF</label><input id="peC" inputmode="numeric" maxlength="14" value="${esc(v.cpf)}" placeholder="opcional">
     <p class="empty">Muda em ${nOrd} compra(s)/reserva(s) desta pessoa${cids.length?" e no cadastro dela":""}. Os números comprados não mudam.</p></div>`,
-    ()=>{ const nv={n:$("peN").value,tel:$("peT").value,cpf:$("peC").value}; const e=rfApplyPerson(r,oids,cids,nv); if(e) rfEditPerson(r,oids,cid0,nv,e); },"Salvar");
+    ()=>{ const nv={n:$("peN").value,tel:$("peT").value,cpf:""}; const e=rfApplyPerson(r,oids,cids,nv); if(e) rfEditPerson(r,oids,cid0,nv,e); },"Salvar");
 }
 function rfApplyPerson(r,oids,cids,v){
   const raw=String(v.n||"").trim().replace(/\s+/g," ").slice(0,30); if(raw.length<2) return "Digite o nome.";
   const name=esc(raw), tel=telDigits(v.tel), cpf=cpfDigits(v.cpf);
   if(String(v.tel).trim()&&!telOk(tel)) return "Telefone inválido. Use DDD + número, ex.: (11) 99999-9999.";
-  if(String(v.cpf).trim()&&!cpfOk(cpf)) return "CPF inválido. Confira os números.";
   if(cids.length&&Object.entries(H.players).some(([c,p])=>!cids.includes(c)&&nk(p.n)===nk(name))) return "Já existe outro jogador com esse nome. Coloque um sobrenome.";
   const touched=new Set();
   cids.forEach(c=>Object.assign(H.players[c],{n:name,tel,cpf,ed:1}));
@@ -794,7 +791,7 @@ function rfCard(r){
     <div class="confbtns">${btns}</div>
     ${pend.length?`<h3 style="margin:14px 0 4px">⏳ Aguardando pagamento (${pend.length})</h3>`+pend.map(o=>`<div class="ord"><span>⏳ <b>${o.name}</b>${o.phys?" (manual)":""} quer ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}${o.cpf?"CPF "+fmtCpf(o.cpf)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small>${o.phys?"":`<br><small class="cd" data-h="1" data-ts="${o.ts}" style="color:var(--gold);font-weight:700">⏰ vence em ${cdTxt(o.ts)||"…"}</small>`}</span><span><button class="btn alt" data-a="ped" data-rf="${r.id}" data-oid="${o.oid}">✏️</button> <button class="btn" data-a="pay" data-rf="${r.id}" data-oid="${o.oid}">✅ Confirmar pagamento</button> <button class="btn alt" data-a="rco" data-rf="${r.id}" data-oid="${o.oid}">🧾</button> <button class="btn alt" data-a="cx" data-rf="${r.id}" data-oid="${o.oid}">✖ Cancelar</button></span></div>`).join(""):""}
     ${(()=>{ const ex=r.orders.filter(o=>o.st==="cancel"&&o.exp&&Date.now()-o.exp<864e5).slice(-10); return ex.length&&!r.result?`<div style="margin-top:10px"><h3 style="margin:14px 0 4px">⌛ Reservas vencidas nas últimas 24 h (${ex.length})</h3><p class="empty" style="margin:0 0 4px">Cancelada sozinha após 30 min sem pagamento. Se a pessoa pagou depois, confirme aqui.</p>`+ex.map(o=>`<div class="ord"><span>⌛ <b>${o.name}</b> · ${o.nums.length} número(s) · ${brl(o.c)}<br><small class="empty">${o.tel?"📞 "+fmtTel(o.tel)+" · ":""}números: ${o.nums.slice(0,40).join(", ")}${o.nums.length>40?"…":""}</small></span><button class="btn alt" data-a="rev" data-rf="${r.id}" data-oid="${o.oid}">✅ Pagou depois do prazo</button></div>`).join("")+"</div>":""; })()}
-    <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map((b,i)=>`<div class="ord"><span style="flex:1;min-width:200px"><b>${b.name}</b>${b.tel?" · 📞 "+fmtTel(b.tel):""} · ${b.cpf?"CPF "+fmtCpf(b.cpf):"sem CPF"} · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 manual":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.slice().sort((x,y)=>x-y).join(", ")}</div></span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn alt" data-a="peb" data-rf="${r.id}" data-i="${i}">✏️ Editar</button><button class="btn alt" data-a="rcb" data-rf="${r.id}" data-i="${i}">🧾 Comprovante</button></span></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
+    <details class="rfd" data-rf="${r.id}" style="margin-top:12px" ${RF.op["b"+r.id]?"open":""}><summary class="empty">👥 Compradores (${buyers.length})</summary>${RF.op["b"+r.id]?(buyers.length?buyers.map((b,i)=>`<div class="ord"><span style="flex:1;min-width:200px"><b>${b.name}</b>${b.tel?" · 📞 "+fmtTel(b.tel):""} · ${b.nums.length} número(s) · ${brl(b.c)}${b.phys?" · 🏪 manual":""}<div class="empty" style="max-height:80px;overflow:auto">${b.nums.slice().sort((x,y)=>x-y).join(", ")}</div></span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn alt" data-a="peb" data-rf="${r.id}" data-i="${i}">✏️ Editar</button><button class="btn alt" data-a="rcb" data-rf="${r.id}" data-i="${i}">🧾 Comprovante</button></span></div>`).join(""):'<p class="empty">Ninguém comprou ainda.</p>'):""}</details>
     <details class="rfd" data-rf="${r.id}" data-k="g" style="margin-top:8px" ${RF.op[r.id]?"open":""}><summary class="empty">🔢 Cartela de números</summary>${RF.op[r.id]?rfGrid(r):""}</details></div>`;
 }
 function rfRender(){
@@ -813,7 +810,7 @@ $("rfTabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-
 $("rfList").addEventListener("click",e=>{
   const nb=e.target.closest(".nb");
   if(nb){ const r=RF.list.find(x=>x.id===nb.dataset.rf), n=+nb.dataset.n, o=r&&rfOcc(r).get(n);
-    showModal("Número "+n,o?`<div style="text-align:left;line-height:1.7"><b>Comprador:</b> ${o.name}<br><b>CPF:</b> ${o.cpf?fmtCpf(o.cpf):"não informado"}<br><b>Situação:</b> ${o.st==="paid"?"✅ pago"+(o.phys?" (venda física)":""):"⏳ aguardando pagamento"}<br><b>Valor do pedido:</b> ${brl(o.c)} (${o.nums.length} número(s))${o.tel?"<br><b>Telefone:</b> "+fmtTel(o.tel):""}</div><button type="button" class="btn" style="margin-top:10px" onclick="rcShow(rcOrder(RF.list.find(x=>x.id==='${r.id}'),RF.list.find(x=>x.id==='${r.id}').orders.find(x=>x.oid==='${o.oid}')))">🧾 Ver comprovante</button>`:"Este número está <b>livre</b>."); return; }
+    showModal("Número "+n,o?`<div style="text-align:left;line-height:1.7"><b>Comprador:</b> ${o.name}<br><b>Situação:</b> ${o.st==="paid"?"✅ pago"+(o.phys?" (venda física)":""):"⏳ aguardando pagamento"}<br><b>Valor do pedido:</b> ${brl(o.c)} (${o.nums.length} número(s))${o.tel?"<br><b>Telefone:</b> "+fmtTel(o.tel):""}</div><button type="button" class="btn" style="margin-top:10px" onclick="rcShow(rcOrder(RF.list.find(x=>x.id==='${r.id}'),RF.list.find(x=>x.id==='${r.id}').orders.find(x=>x.oid==='${o.oid}')))">🧾 Ver comprovante</button>`:"Este número está <b>livre</b>."); return; }
   const b=e.target.closest("button[data-a]"); if(!b) return;
   const r=RF.list.find(x=>x.id===b.dataset.rf); if(!r) return; const a=b.dataset.a;
   if(a==="pay"){ rfPay(r,b.dataset.oid); const o=r.orders.find(x=>x.oid===b.dataset.oid); if(o&&o.st==="paid"&&o.phys) rcShow(rcOrder(r,o),"✅ Pagamento confirmado"); }
@@ -920,7 +917,7 @@ $("hBk").onclick=()=>{
   const data={v:1,app:"sorte",ts:Date.now(),H:{server:H.server,code:H.code,kp:H.kp,sk:H.sk,fp:H.fp,fpv:H.fpv,pix:H.pix,link:H.link,players:H.players,rej:H.rej},RF:{list:RF.list,seen:[...RF.seen],rsp:RF.rsp,notes:RF.notes}};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), a=document.createElement("a");
   a.href=url; a.download="backup-numero-da-sorte-"+new Date().toISOString().slice(0,10)+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
-  showModal("💾 Backup salvo","Guarde este arquivo em lugar seguro e <b>não envie para ninguém</b>: ele tem os CPFs, telefones e a chave de segurança da sala.");
+  showModal("💾 Backup salvo","Guarde este arquivo em lugar seguro e <b>não envie para ninguém</b>: ele tem os telefones dos compradores e a chave de segurança da sala.");
 };
 $("hRs").onclick=()=>$("hRsF").click();
 $("hRsF").onchange=async e=>{
@@ -953,18 +950,17 @@ if(!S.cid) S.cid=rnd(10);
 let mq=null, pStarted=false;
 function pSave(){ try{ localStorage.setItem(PK,JSON.stringify(S)); }catch(e){} }
 function setConn(t){ $("conn").textContent=t; }
-$("sCpf").oninput=()=>{ $("sCpf").value=fmtCpf($("sCpf").value); };
 const pTopic=k=>"sorte/"+S.room.toLowerCase()+"/"+k;
 async function pKey(){ if(!S.psk){ S.psk=await genSign(); pSave(); } return S.psk; } // chave de assinatura do jogador (fica só neste aparelho)
 async function post(msg,key){ if(!mq||!mq.ready) throw new Error("offline"); const k=await pKey(); mq.pub(pTopic(key),await signed({...msg,cid:S.cid},k.priv),true); return {ok:true}; }
 async function pubJoin(){ try{ if(!mq||!mq.ready) return; const k=await pKey(); mq.pub(pTopic("j/"+S.cid),await signed({n:S.name,x:S.xf?S.x:"",ts:Date.now(),cid:S.cid,ppk:{kty:"EC",crv:"P-256",x:k.pub.x,y:k.pub.y}},k.priv),true); }catch(e){} }
 async function encCpf(){
   try{
-    if(!S.cpf||!S.hostKey||!S.joined) return;
+    if(!S.tel||!S.hostKey||!S.joined) return;
     const f=S.hfp; if(!f) return; // só criptografa para um apresentador já conferido
     if(S.xf===f&&S.x) return;
     const key=await crypto.subtle.importKey("jwk",S.hostKey,{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
-    const ct=await crypto.subtle.encrypt({name:"RSA-OAEP"},key,new TextEncoder().encode(JSON.stringify({c:S.cpf,t:S.tel})));
+    const ct=await crypto.subtle.encrypt({name:"RSA-OAEP"},key,new TextEncoder().encode(JSON.stringify({c:"",t:S.tel})));
     S.x=btoa(String.fromCharCode(...new Uint8Array(ct))); S.xf=f; pSave(); pubJoin();
   }catch(e){}
 }
@@ -1012,9 +1008,8 @@ function pConnect(){
   mq.sub(st); mq.sub(pTopic("rf/#")); mq.sub(rmt);
 }
 function join(){
-  const name=$("sName").value.trim().replace(/\s+/g," "), room=$("sRoom").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), cpf=cpfDigits($("sCpf").value);
+  const name=$("sName").value.trim().replace(/\s+/g," "), room=$("sRoom").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), cpf="";
   if(!name||!room){ showModal("Falta algo","Digite seu nome e o código da sala."); return; }
-  if(!cpfOk(cpf)){ showModal("CPF inválido","Confira o CPF digitado. São 11 números."); return; }
   if(!telOk($("sTel").value)){ showModal("Telefone inválido","Digite seu telefone com DDD, por exemplo (11) 99999-9999."); return; }
   if(!$("sAdult").checked){ showModal("Confirme a idade","Marque a caixa 🔞 para confirmar que você tem 18 anos ou mais."); return; }
   ac();
@@ -1168,19 +1163,19 @@ $("rfcList").addEventListener("click",e=>{
     RFC.msg[id]=msgs.length?"⚠️ "+msgs.join(" · "):""; RFC.txt[id]=""; (msgs.length?sndBuzz:sndTick)(); rfcRender();
   }
   else if(a==="fin") rfcFin(id);
-  else if(a==="rcm"&&r){ const m=(RFC.mine.rf||{})[id]||{}; rcShow({dt:dtTxt(r.dt,r.hr)+(r.hw==="fed"?" · Loteria Federal":""),t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:S.cpf,nums:(m.m||[]).slice(),c:m.mc||0,paid:true,ts:m.mts||Date.now(),code:(id+"-"+S.cid.slice(0,6)).toUpperCase()}); }
-  else if(a==="rcp"&&r){ const o=(((RFC.mine.rf||{})[id]||{}).p||[]).find(x=>x.o===b.dataset.o); if(o) rcShow({dt:dtTxt(r.dt,r.hr)+(r.hw==="fed"?" · Loteria Federal":""),t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:S.cpf,nums:o.n.slice(),c:o.c,paid:false,ts:o.ts||Date.now(),code:o.o.toUpperCase()}); }
+  else if(a==="rcm"&&r){ const m=(RFC.mine.rf||{})[id]||{}; rcShow({dt:dtTxt(r.dt,r.hr)+(r.hw==="fed"?" · Loteria Federal":""),t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:"",nums:(m.m||[]).slice(),c:m.mc||0,paid:true,ts:m.mts||Date.now(),code:(id+"-"+S.cid.slice(0,6)).toUpperCase()}); }
+  else if(a==="rcp"&&r){ const o=(((RFC.mine.rf||{})[id]||{}).p||[]).find(x=>x.o===b.dataset.o); if(o) rcShow({dt:dtTxt(r.dt,r.hr)+(r.hw==="fed"?" · Loteria Federal":""),t:r.t,d:r.d,n:esc(S.name),tel:S.tel,cpf:"",nums:o.n.slice(),c:o.c,paid:false,ts:o.ts||Date.now(),code:o.o.toUpperCase()}); }
   else if(a==="copy"){ const t=$("ccr-"+b.dataset.o); if(t){ t.select(); try{ navigator.clipboard.writeText(t.value); }catch(x){ document.execCommand("copy"); } b.textContent="Copiado ✔"; } }
   else if(a==="cx"){ const rid=rnd(10); post({t:"q",k:"c",id:rid,rf:id,oid:b.dataset.o,cid:S.cid,ts:Date.now()},"rq/"+rid).catch(()=>{}); RFC.msg[id]="Cancelando a reserva…"; rfcRender(); }
 });
 function pStart(){
   if(pStarted){ rfcRender(); return; } pStarted=true;
-  $("sName").value=S.name; $("sCpf").value=fmtCpf(S.cpf); $("sTel").value=S.tel?fmtTel(S.tel):""; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server;
+  if(S.cpf){ S.cpf=""; S.x=""; S.xf=""; } $("sName").value=S.name; $("sTel").value=S.tel?fmtTel(S.tel):""; $("sAdult").checked=!!S.adult; $("sRoom").value=S.room; $("sServer").value=S.server;
   const qs=(QS.get("sala")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(qs){ S.linkK=QS.get("k")||""; S.linkRoom=qs; $("sRoom").value=qs; S.server=QS.get("servidor")||DEFAULT_SRV; $("sServer").value=S.server;
     if(S.joined&&S.room!==qs) S.joined=false;
-    if(!S.joined) setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e CPF, confirme a idade e toque em Entrar."); }
-  if(S.joined&&(!cpfOk(S.cpf)||!S.adult||!telOk(S.tel))){ S.joined=false; setConn("🔒 Complete seu cadastro (nome, CPF e telefone) para entrar."); }
+    if(!S.joined) setConn("Sala "+qs+" preenchida pelo link. Digite seu nome e telefone, confirme a idade e toque em Entrar."); }
+  if(S.joined&&(!S.adult||!telOk(S.tel))){ S.joined=false; setConn("🔒 Complete seu cadastro (nome e telefone) para entrar."); }
   pSave(); rfcRender();
   if(S.joined&&S.room) pConnect();
 }
