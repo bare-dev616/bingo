@@ -114,21 +114,21 @@ input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px soli
   <details style="margin-top:10px" id="hAvDet"><summary><b>🔔 Avisos de reserva</b> <span class="empty" id="hAvSum"></span></summary>
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px"><input type="checkbox" id="hNt" style="width:auto"> Notificação neste celular (com o sistema aberto, mesmo com a tela bloqueada)</label>
     <small class="empty" id="hNtSt"></small>
-    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hTgOn" style="width:auto"> Mensagem no meu Telegram (funciona com o sistema fechado)</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hTgOn" style="width:auto"> Mensagem no meu Telegram (com o sistema aberto e a sala ligada)</label>
     <div id="hTgBox" class="hide">
       <label for="hTgT">Chave (token) do seu robô</label><input id="hTgT" autocomplete="off" placeholder="Ex.: 7123456789:AAHk...">
       <div class="confbtns"><button class="btn" id="hTgC">🔗 Conectar</button><button class="btn alt" id="hTgS">📨 Enviar teste</button></div>
       <p id="hTgSt" style="margin:6px 0;font-weight:700"></p>
-      <small class="empty">Como fazer (uma vez só): 1) No Telegram, procure <b>@BotFather</b> e mande <b>/newbot</b>. 2) Escolha um nome (ex.: Avisos da Sorte) e um nome de usuário terminado em <b>bot</b>. 3) Copie a chave (token) que ele mandar e cole aqui. 4) Abra o seu robô novo e toque em <b>Iniciar</b>. 5) Volte aqui e toque em <b>🔗 Conectar</b>.<br>⚠️ A chave vai junto com o sistema dos jogadores. Se chegar mensagem estranha, desmarque esta opção e mande <b>/revoke</b> no @BotFather para trocar a chave.</small>
+      <small class="empty">Como fazer (uma vez só): 1) No Telegram, procure <b>@BotFather</b> e mande <b>/newbot</b>. 2) Escolha um nome (ex.: Avisos da Sorte) e um nome de usuário terminado em <b>bot</b>. 3) Copie a chave (token) que ele mandar e cole aqui. 4) Abra o seu robô novo e toque em <b>Iniciar</b>. 5) Volte aqui e toque em <b>🔗 Conectar</b>.<br>🔒 A chave fica só neste aparelho e não vai para os jogadores. Se já usou uma versão antiga, troque a chave: mande <b>/revoke</b> no @BotFather.</small>
       <details style="margin-top:6px"><summary class="empty">Não conectou? Colocar o ID da conversa à mão</summary>
         <small class="empty">Abra no navegador: <b>https://api.telegram.org/bot<i>SUA_CHAVE</i>/getUpdates</b> (depois de tocar em Iniciar no robô) e procure <b>"chat":{"id":</b> — o número logo depois é o ID.</small>
         <input id="hTgI" inputmode="numeric" placeholder="Ex.: 123456789"></details>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hWaOn" style="width:auto"> Mensagem no meu WhatsApp (funciona com o sistema fechado)</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 4px"><input type="checkbox" id="hWaOn" style="width:auto"> Mensagem no meu WhatsApp (com o sistema aberto e a sala ligada)</label>
     <div id="hWaBox" class="hide">
       <div class="row"><div><label for="hWaP">Seu WhatsApp com DDI</label><input id="hWaP" inputmode="tel" autocomplete="off" placeholder="+5511999999999"></div><div><label for="hWaK">Chave (apikey) do CallMeBot</label><input id="hWaK" inputmode="numeric" placeholder="Ex.: 123456"></div></div>
       <div class="confbtns"><button class="btn alt" id="hWaT">📨 Enviar mensagem de teste</button></div>
-      <small class="empty">Como pegar a chave (uma vez só): 1) No site <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> veja o número do robô e salve nos contatos. 2) Mande para ele no WhatsApp: <b>I allow callmebot to send me messages</b>. 3) Ele responde com a sua chave (apikey). Cole aqui e toque em "Enviar mensagem de teste".<br>⚠️ Serviço gratuito e não oficial. A chave vai junto com o sistema dos jogadores; se chegar mensagem estranha, é só desmarcar esta opção.</small>
+      <small class="empty">Como pegar a chave (uma vez só): 1) No site <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">callmebot.com</a> veja o número do robô e salve nos contatos. 2) Mande para ele no WhatsApp: <b>I allow callmebot to send me messages</b>. 3) Ele responde com a sua chave (apikey). Cole aqui e toque em "Enviar mensagem de teste".<br>⚠️ Serviço gratuito e não oficial. 🔒 A chave fica só neste aparelho e não vai para os jogadores.</small>
     </div>
   </details>
   <p class="empty" id="hSt" style="margin:8px 0 0">Sala desligada.</p>
@@ -470,9 +470,9 @@ async function decData(x){
     return {cpf:cpfOk(c)?c:"",tel:telOk(t)?t:""};
   }catch(e){ return {cpf:"",tel:""}; }
 }
-// ---- estado da sala publicado para os jogadores (chave pública, PIX e nomes recusados)
+// ---- estado da sala publicado para os jogadores (chave pública e nomes recusados). NUNCA colocar aqui as chaves do Telegram ou do WhatsApp
 function pubState(){ clearTimeout(H.stT); H.stT=setTimeout(()=>{ if(!hLive()) return;
-  const s={t:"s",pk:H.kp?H.kp.pub:null,spk:H.sk?{kty:"EC",crv:"P-256",x:H.sk.pub.x,y:H.sk.pub.y}:null,pix:null,rej:H.rej.slice(-80),wa:H.wa&&H.wa.on&&waOk(H.wa)?{p:H.wa.p,k:H.wa.k}:null,tg:H.tg&&H.tg.on&&tgOk(H.tg)?{t:H.tg.t,c:H.tg.c}:null,ts:Date.now()};
+  const s={t:"s",pk:H.kp?H.kp.pub:null,spk:H.sk?{kty:"EC",crv:"P-256",x:H.sk.pub.x,y:H.sk.pub.y}:null,pix:null,rej:H.rej.slice(-80),ts:Date.now()};
   hPub("s",s).then(()=>hSt("🟢 Sala ligada · código "+H.code+". Os jogadores já podem entrar.")); },200); }
 function hConnect(){
   if(H.mq){ H.mq.close(); H.mq=null; }
@@ -566,6 +566,7 @@ function rfOnRq(m){
   const o={oid:rnd(8),cid,name,cpf:pl.cpf,tel:pl.tel||"",nums:nums.sort((a,b)=>a-b),c:pr.cents,st:"pend",phys:false,ts:Date.now()};
   r.orders.push(o); rfRspSet(cid,rid,{ok:true,oid:o.oid,n:o.nums,c:o.c,rep});
   sndNotify(); hNotify("🍀 Nova reserva: "+unesc(name),`${o.nums.length} número(s) em "${r.title}". Abra o sistema para autorizar.`);
+  hAviso(`${unesc(name)} quer ${o.nums.length} número(s) em "${r.title}"`);
   rfNote(`${name} quer ${o.nums.length} número(s) em "${esc(r.title)}" — aguardando sua autorização.`);
   rfChanged(r,[cid]);
 }
@@ -855,6 +856,11 @@ async function hNotify(title,body){
   try{ const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration()); if(reg){ await reg.showNotification(title,opt); return; } }catch(e){}
   try{ new Notification(title,opt); }catch(e){}
 }
+// Telegram e WhatsApp: enviados só por este aparelho, a chave nunca vai para os jogadores
+let avFila=[], avT=null;
+function hAviso(l){ avFila.push(l); if(avT) return; avT=setTimeout(()=>{ const f=avFila; avFila=[]; avT=null;
+  const txt="🍀 Número da sorte\n"+f.slice(0,10).join("\n")+(f.length>10?"\n… e mais "+(f.length-10)+" pedido(s)":"")+"\nAbra o sistema para autorizar.";
+  if(H.tg&&H.tg.on) tgSend(H.tg,txt); if(H.wa&&H.wa.on) waSend(H.wa,txt); },3000); }
 $("hNt").onchange=async()=>{
   if(!$("hNt").checked){ H.nt=false; hSave(); ntUI(); return; }
   if(!("Notification" in window)){ ntUI(); return; }
@@ -930,6 +936,7 @@ const PK="sorte_player_v1";
 let S={psk:null,spk:null,hfp:"",trust:{},name:"",cpf:"",tel:"",adult:false,room:"",server:DEFAULT_SRV,cid:"",joined:false,linkK:"",hostKey:null,x:"",xf:"",pix:null,rejShown:""};
 try{ const d=JSON.parse(localStorage.getItem(PK)||"null"); if(d) S={...S,...d}; }catch(e){} S.server=fixSrv(S.server);
 if(!S.cid) S.cid=rnd(10);
+if("tg" in S||"wa" in S){ delete S.tg; delete S.wa; pSave(); } // apaga chaves de aviso guardadas por versões antigas
 let mq=null, pStarted=false;
 function pSave(){ try{ localStorage.setItem(PK,JSON.stringify(S)); }catch(e){} }
 function setConn(t){ $("conn").textContent=t; }
@@ -970,7 +977,7 @@ async function handleSigned(tp,raw){
 }
 function onState(m){
   if(!m||m.t!=="s") return;
-  S.pix=null; S.wa=waOk(m.wa)?{p:m.wa.p,k:m.wa.k}:null; S.tg=tgOk(m.tg)?{t:m.tg.t,c:String(m.tg.c)}:null;
+  S.pix=null;
   if(m.pk&&JSON.stringify(m.pk)!==JSON.stringify(S.hostKey)){ S.hostKey=m.pk; S.x=""; S.xf=""; }
   if((m.rej||[]).some(r=>r.c===S.cid&&r.k===nk(S.name))){ nameTaken(); return; }
   pSave(); encCpf(); rfcRender();
@@ -1103,9 +1110,7 @@ async function rfcFin(id){
   const q=RFC.qty[id]||1, sel=[...(RFC.sel[id]||[])];
   if(sel.length!==q){ RFC.msg[id]="Escolha exatamente "+q+" número(s)."; sndBuzz(); rfcRender(); return; }
   const rid=rnd(10); RFC.wait[rid]={rf:id,done:false}; RFC.msg[id]="⏳ Reservando seus números…"; rfcRender();
-  try{ await post({t:"q",k:"o",id:rid,rf:id,cid:S.cid,mode:RFC.mode[id]==="rand"?"fill":"pick",q,nums:sel,ts:Date.now()},"rq/"+rid);
-    if((S.wa||S.tg)&&Date.now()-(RFC.waTs||0)>45000){ RFC.waTs=Date.now(); const r=RFC.list[id], txt=`🍀 Número da sorte: ${S.name} quer reservar ${q} número(s) em "${unesc(r?r.t:"")}". Abra o sistema para confirmar a reserva.`;
-      if(S.tg) tgSend(S.tg,txt); if(S.wa) waSend(S.wa,txt); } }
+  try{ await post({t:"q",k:"o",id:rid,rf:id,cid:S.cid,mode:RFC.mode[id]==="rand"?"fill":"pick",q,nums:sel,ts:Date.now()},"rq/"+rid); }
   catch(e){ delete RFC.wait[rid]; RFC.msg[id]="❌ Sem conexão com o apresentador. Tente de novo."; sndBuzz(); rfcRender(); return; }
   setTimeout(()=>{ const w=RFC.wait[rid]; if(w&&!w.done){ RFC.msg[id]="⌛ O apresentador ainda não respondeu. Se ele estiver com a sala ligada, a resposta chega em instantes."; rfcRender(); } },20000);
 }
